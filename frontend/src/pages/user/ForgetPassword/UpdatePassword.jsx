@@ -1,7 +1,8 @@
 import { useForm } from "react-hook-form";
 import axios from "axios";
 import { Server_URL } from "../../../utils/config";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
+import { showErrorToast, showSuccessToast } from "../../../utils/toasthelper";
 import "./UpdatePassword.css";
 
 function ResetPassword() {
@@ -12,14 +13,20 @@ function ResetPassword() {
     formState: { errors, isSubmitting } 
   } = useForm();
   const navigate = useNavigate();
+  const location = useLocation();
+  const email = location.state?.email || '';
 
   const onSubmit = async (data) => {
     try {
       const res = await axios.post(`${Server_URL}users/reset-password`, data);
-      alert(res.data.message);
-      navigate("/login");
+      if (res.data.error) {
+        showErrorToast(res.data.message);
+      } else {
+        showSuccessToast(res.data.message || "Password reset successfully! You can now log in.");
+        navigate("/login");
+      }
     } catch (err) {
-      alert(err.response?.data?.message || "Failed to reset password");
+      showErrorToast(err.response?.data?.message || "Failed to reset password");
     }
   };
 

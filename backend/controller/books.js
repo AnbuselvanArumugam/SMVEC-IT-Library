@@ -60,17 +60,82 @@ booksController.addNewBook = async (req, res) => {
 
 booksController.getAllBooks = async (req, res) => {
   try {
-    const books = await BookModel.find().populate("addedBy", "name email role");
-    const totalBooks = books.length;
-    if(!books || books.length === 0){
-      return res.json({error:true,message:"No Books Found"});
+    const { category, publication, origin, rack, search } = req.query;
+    let queryFilter = {};
+
+    if (category && category !== "All") {
+      queryFilter.category = category;
+    }
+    if (publication && publication !== "All") {
+      queryFilter.publications = new RegExp(publication, "i");
+    }
+    if (origin && origin !== "All") {
+      queryFilter.localOrForeign = new RegExp(origin, "i");
+    }
+    if (rack && rack !== "All") {
+      queryFilter.rackNo = new RegExp(rack, "i");
+    }
+    if (search && search.trim() !== "") {
+      const searchRegex = new RegExp(search.trim(), "i");
+      queryFilter.$or = [
+        { title: searchRegex },
+        { author: searchRegex },
+        { bookId: searchRegex },
+        { publications: searchRegex },
+        { category: searchRegex },
+        { rackNo: searchRegex }
+      ];
     }
 
+    let books = [];
+    try {
+      books = await BookModel.find(queryFilter).populate("addedBy", "name email role").sort({ title: 1 });
+    } catch (dbErr) {
+      console.log("DB query notice, using local JSON dataset fallback...");
+    }
 
-    res.status(200).json({error:false,message:"Books fetched Successfully",books,totalBooks});
+    // Instant Fallback if DB is empty or still seeding
+    if (!books || books.length === 0) {
+      const fs = require("fs");
+      const path = require("path");
+      const seedFile = path.join(__dirname, "../utils/all_books_seed.json");
+      if (fs.existsSync(seedFile)) {
+        let rawList = JSON.parse(fs.readFileSync(seedFile, "utf-8"));
+        if (category && category !== "All") {
+          rawList = rawList.filter((b) => b.category === category);
+        }
+        if (publication && publication !== "All") {
+          rawList = rawList.filter((b) => b.publications && b.publications.toLowerCase().includes(publication.toLowerCase()));
+        }
+        if (origin && origin !== "All") {
+          rawList = rawList.filter((b) => b.localOrForeign === origin);
+        }
+        if (rack && rack !== "All") {
+          rawList = rawList.filter((b) => b.rackNo && b.rackNo.toLowerCase().includes(rack.toLowerCase()));
+        }
+        if (search && search.trim() !== "") {
+          const q = search.toLowerCase().trim();
+          rawList = rawList.filter((b) =>
+            b.title?.toLowerCase().includes(q) ||
+            b.author?.toLowerCase().includes(q) ||
+            b.bookId?.toLowerCase().includes(q) ||
+            b.publications?.toLowerCase().includes(q) ||
+            b.rackNo?.toLowerCase().includes(q) ||
+            b.category?.toLowerCase().includes(q)
+          );
+        }
+        books = rawList.map((b, i) => ({ ...b, _id: b.bookId || `fallback-${i}` }));
+      }
+    }
+
+    const totalBooks = books.length;
+    res.status(200).json({ error: false, message: "Books fetched successfully", books, totalBooks });
   } catch (error) {
-    res.status(500).json({error:true,  message: "Internal Server Error",
-      details: error.message, });
+    res.status(500).json({
+      error: true,
+      message: "Internal Server Error",
+      details: error.message,
+    });
   }
 };
 
@@ -80,7 +145,7 @@ booksController.getIssuedRequest = async (req, res) => {
     const requestedBooks = await BorrowModel.find({ status: 'Requested' });
     const totalRequestedBooks = requestedBooks.length;
     if(!requestedBooks || requestedBooks.length === 0){
-      return res.json({error:true,message:"No Books Found"});
+      return res.status(200).json({ error: false, message: "No Books Found", requestedBooks: [], totalRequestedBooks: 0 });
     }
 
 
@@ -95,9 +160,9 @@ booksController.getLatestBooks = async (req, res) => {
   try {
     const books = await BookModel.find().populate("addedBy", "name email role").sort({ createdAt: -1 }) ;
     console.log(books);
-    const totalBooks = books.length;
+    const totalBooks = books ? books.length : 0;
     if(!books || books.length === 0){
-      return res.json({error:true,message:"No Books Found"});
+      return res.status(200).json({ error: false, message: "No Books Found", books: [], totalBooks: 0, totalCategories: 0, totalActiveStudents: 0 });
     }
 
     const uniqueCategories = new Set(books.map(book => book.category)); // Assuming the 'category' field in each book
@@ -211,7 +276,7 @@ booksController.issueBook = async(req,res)=>{
     return res.status(400).json({ message: "You can issue a maximum of 4 books at a time." });
   }
 
-  if(book.totalCopies <= 0){
+  if (book.availableCopies <= 0) {
     return res.status(400).json({ message: "No copies available to issue!" });
   }
 

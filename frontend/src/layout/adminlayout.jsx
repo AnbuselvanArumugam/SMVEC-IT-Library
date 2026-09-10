@@ -4,20 +4,24 @@ import AdminNavbar from "../components/adminnavbar";
 import AdminFooter from "../components/AdminFooter";
 import { ToastContainer } from 'react-toastify';
 
-export default function adminLayout() {
-  const [render,setRender] = useState(false);
-  const token = localStorage.getItem("authToken")
-  const role = localStorage.getItem("role");
+export default function AdminLayout() {
+  const isAuthorized = () => {
+    const t = localStorage.getItem("authToken");
+    const r = localStorage.getItem("role");
+    return Boolean(t && (r === "librarian" || r === "admin"));
+  };
+
+  const [render, setRender] = useState(isAuthorized);
   const navigate = useNavigate();
 
   useEffect(() => {
-    if(token && (role === "librarian" || role === "admin")){
-      setRender(true)
-    }
-    else{
-      navigate("/login")
+    if (isAuthorized()) {
+      setRender(true);
+    } else {
+      setRender(false);
+      navigate("/admin-login");
     }    
-  },[])
+  }, []);
 
 
   return (

@@ -1,7 +1,175 @@
-*{
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
+@import "bootstrap/dist/css/bootstrap.min.css";
+
+/* SMVEC Brand Colors extracted from logo.svg */
+:root {
+  --smvec-blue: #35429A;
+  --smvec-blue-dark: #232b69;
+  --smvec-blue-light: #4654b8;
+  --smvec-gold: #DBA328;
+  --smvec-gold-dark: #b8841a;
+  
+  --bg-page: #f4f6f9;
+  --bg-surface: #ffffff;
+  
+  --text-primary: #1e293b;
+  --text-secondary: #64748b;
+  
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
 }
 
- 
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  line-height: 1.5;
+}
+
+a {
+  text-decoration: none;
+  color: inherit;
+}
+
+/* Card Styling */
+.smvec-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: var(--radius-md);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  transition: all 0.2s ease;
+}
+
+.smvec-card:hover {
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+}
+
+/* Buttons using SMVEC Logo Colors */
+.btn-smvec-primary {
+  background-color: var(--smvec-blue);
+  color: #ffffff !important;
+  border: none;
+  font-weight: 600;
+  padding: 0.55rem 1.25rem;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  transition: background 0.2s ease;
+  cursor: pointer;
+}
+
+.btn-smvec-primary:hover {
+  background-color: var(--smvec-blue-dark);
+  color: #ffffff !important;
+}
+
+.btn-smvec-gold {
+  background-color: var(--smvec-gold);
+  color: #0f172a !important;
+  border: none;
+  font-weight: 700;
+  padding: 0.55rem 1.25rem;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  transition: background 0.2s ease;
+  cursor: pointer;
+}
+
+.btn-smvec-gold:hover {
+  background-color: var(--smvec-gold-dark);
+  color: #ffffff !important;
+}
+
+.btn-smvec-outline {
+  background: transparent;
+  color: var(--smvec-blue) !important;
+  border: 2px solid var(--smvec-blue);
+  font-weight: 600;
+  padding: 0.5rem 1.15rem;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+
+.btn-smvec-outline:hover {
+  background: var(--smvec-blue);
+  color: #ffffff !important;
+}
+
+/* Badges */
+.badge-smvec-blue {
+  background-color: #35429A;
+  color: #ffffff;
+  padding: 0.35rem 0.75rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.badge-smvec-gold {
+  background-color: #DBA328;
+  color: #0f172a;
+  padding: 0.35rem 0.75rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.badge-success-soft {
+  background-color: #dcfce7;
+  color: #15803d;
+  padding: 0.35rem 0.75rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.badge-danger-soft {
+  background-color: #fee2e2;
+  color: #b91c1c;
+  padding: 0.35rem 0.75rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.badge-warning-soft {
+  background-color: #fef3c7;
+  color: #b45309;
+  padding: 0.35rem 0.75rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.section-title {
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: var(--smvec-blue);
+}
+
+.section-subtitle {
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+}
+
+.smvec-input {
+  width: 100%;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid #cbd5e1;
+  border-radius: var(--radius-sm);
+  font-size: 0.95rem;
+  background-color: #ffffff;
+}
+
+.smvec-input:focus {
+  outline: none;
+  border-color: var(--smvec-blue);
+  box-shadow: 0 0 0 3px rgba(53, 66, 154, 0.15);
+}

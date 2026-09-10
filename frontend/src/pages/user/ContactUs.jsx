@@ -1,167 +1,163 @@
 import React from "react";
 import { useForm } from "react-hook-form";
 import axios from "axios";
-import { FiMail, FiPhone, FiMapPin, FiClock, FiSend } from "react-icons/fi";
-import "./contact.css";
+import { Mail, Phone, MapPin, Clock, Send, ShieldCheck, User } from "lucide-react";
 import { Server_URL } from "../../utils/config";
 import { showErrorToast, showSuccessToast } from "../../utils/toasthelper";
+import smvecLogo from "../../assets/smvec-logo.svg";
 
 const ContactUs = () => {
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors },
-  } = useForm();
+  const { register, handleSubmit, reset, formState: { errors } } = useForm();
 
   const onSubmit = async (data) => {
     try {
-      const url = Server_URL + "users/contact";
-      const response = await axios.post(url, data);
-      showSuccessToast(
-        "Your message has been sent! We will get back to you soon."
-      );
+      const response = await axios.post(`${Server_URL}users/contact`, data);
+      showSuccessToast("Your inquiry has been sent to the IT Department Librarian!");
       reset();
     } catch (error) {
       console.error(error);
-      showErrorToast(
-        "There was a problem sending your message. Please try again later."
-      );
+      showErrorToast("Could not send message. Please try again later.");
     }
   };
 
   return (
-    <div className="contact-page">
-      <section className="contact-hero">
-        <div className="contact-container">
-          <h1>Contact Us</h1>
-          <p>
-            We're here to help with any questions about our library services
+    <div className="animate-fade-in" style={{ backgroundColor: "#f8fafc", minHeight: "calc(100vh - 120px)" }}>
+      
+      {/* Header */}
+      <section className="smvec-hero text-center py-5">
+        <div className="container py-3">
+          <img src={smvecLogo} alt="SMVEC Emblem" style={{ height: "70px" }} className="mb-3 filter-glow" />
+          <span className="badge badge-smvec-gold mb-2">Helpdesk &amp; Support</span>
+          <h1 className="hero-main-title mx-auto" style={{ maxWidth: "700px" }}>
+            Contact IT Department Library Desk
+          </h1>
+          <p className="hero-main-subtitle mx-auto">
+            Have questions regarding textbook availability, loan extensions, or IEEE journal access? Get in touch with our departmental librarian.
           </p>
         </div>
       </section>
 
-      <section className="contact-info-section">
-        <div className="contact-container">
-          <div className="contact-info-grid">
-            <div className="contact-info-card">
-              <FiMapPin className="contact-icon" size={28} />
-              <h3>Visit Us</h3>
-              <p>
-                123 College Avenue
-                <br />
-                Academic City, AC 12345
-              </p>
+      {/* Info Cards */}
+      <section className="py-5 bg-white border-bottom">
+        <div className="container">
+          <div className="row g-4">
+            
+            <div className="col-md-3 col-sm-6">
+              <div className="smvec-card p-4 text-center h-100">
+                <MapPin size={32} className="text-warning mb-2 mx-auto" />
+                <h5 className="fw-bold text-slate-900 mb-1">Campus Location</h5>
+                <p className="small text-muted mb-0">
+                  Madagadipet, Mannadipet Commune, Puducherry - 605 107.
+                </p>
+              </div>
             </div>
-            <div className="contact-info-card">
-              <FiMail className="contact-icon" size={28} />
-              <h3>Email Us</h3>
-              <p>
-                library@college.edu
-                <br />
-                support@college.edu
-              </p>
+
+            <div className="col-md-3 col-sm-6">
+              <div className="smvec-card p-4 text-center h-100">
+                <Mail size={32} className="text-primary mb-2 mx-auto" />
+                <h5 className="fw-bold text-slate-900 mb-1">Email Support</h5>
+                <p className="small text-muted mb-0">
+                  hodit@smvec.ac.in<br />library@smvec.ac.in
+                </p>
+              </div>
             </div>
-            <div className="contact-info-card">
-              <FiPhone className="contact-icon" size={28} />
-              <h3>Call Us</h3>
-              <p>
-                (123) 456-7890
-                <br />
-                Mon-Fri, 8:00 AM - 5:00 PM
-              </p>
+
+            <div className="col-md-3 col-sm-6">
+              <div className="smvec-card p-4 text-center h-100">
+                <Phone size={32} className="text-success mb-2 mx-auto" />
+                <h5 className="fw-bold text-slate-900 mb-1">Phone Line</h5>
+                <p className="small text-muted mb-0">
+                  +91 (0413) 2643000<br />Extn: 3007 (IT Dept Desk)
+                </p>
+              </div>
             </div>
-            <div className="contact-info-card">
-              <FiClock className="contact-icon" size={28} />
-              <h3>Hours</h3>
-              <p>
-                Mon-Fri: 8:00 AM - 10:00 PM
-                <br />
-                Sat-Sun: 10:00 AM - 6:00 PM
-              </p>
+
+            <div className="col-md-3 col-sm-6">
+              <div className="smvec-card p-4 text-center h-100">
+                <Clock size={32} className="text-info mb-2 mx-auto" />
+                <h5 className="fw-bold text-slate-900 mb-1">Library Hours</h5>
+                <p className="small text-muted mb-0">
+                  Mon-Sat: 8:30 AM - 6:00 PM<br />Sunday: Closed
+                </p>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      {/* Contact Form */}
+      <section className="py-5">
+        <div className="container">
+          <div className="row justify-content-center">
+            <div className="col-lg-8">
+              <div className="smvec-card p-4 p-md-5">
+                <h3 className="fw-bold text-slate-900 mb-2">Send Inquiry to IT Librarian</h3>
+                <p className="text-muted small mb-4">
+                  Please fill out the form below. Our library team will review your query and reply to your registered email.
+                </p>
+
+                <form onSubmit={handleSubmit(onSubmit)} className="row g-3">
+                  
+                  <div className="col-md-6">
+                    <label className="form-label small fw-bold text-slate-700">Full Name</label>
+                    <input
+                      type="text"
+                      placeholder="Student/Faculty Name"
+                      {...register("name", { required: "Name is required" })}
+                      className="smvec-input"
+                    />
+                    {errors.name && <span className="text-danger small mt-1 d-block">{errors.name.message}</span>}
+                  </div>
+
+                  <div className="col-md-6">
+                    <label className="form-label small fw-bold text-slate-700">Email Address</label>
+                    <input
+                      type="email"
+                      placeholder="student@smvec.ac.in"
+                      {...register("email", { required: "Email is required" })}
+                      className="smvec-input"
+                    />
+                    {errors.email && <span className="text-danger small mt-1 d-block">{errors.email.message}</span>}
+                  </div>
+
+                  <div className="col-12">
+                    <label className="form-label small fw-bold text-slate-700">Inquiry Subject</label>
+                    <select {...register("subject", { required: "Subject is required" })} className="smvec-input">
+                      <option value="">Select subject topic...</option>
+                      <option value="general">Book Reservation / Issue Request Inquiry</option>
+                      <option value="resources">IEEE / NPTEL Digital Lab Access</option>
+                      <option value="renewal">Loan Extension / Renewal</option>
+                      <option value="recommendation">Recommend New Textbook Purchase</option>
+                    </select>
+                    {errors.subject && <span className="text-danger small mt-1 d-block">{errors.subject.message}</span>}
+                  </div>
+
+                  <div className="col-12">
+                    <label className="form-label small fw-bold text-slate-700">Message / Query Details</label>
+                    <textarea
+                      rows="4"
+                      placeholder="Specify book details, ISBN, or question..."
+                      {...register("message", { required: "Message is required" })}
+                      className="smvec-input"
+                    ></textarea>
+                    {errors.message && <span className="text-danger small mt-1 d-block">{errors.message.message}</span>}
+                  </div>
+
+                  <div className="col-12 mt-4">
+                    <button type="submit" className="btn btn-smvec-gold btn-lg w-100 justify-content-center py-2.5">
+                      <Send size={18} /> Submit Inquiry Message
+                    </button>
+                  </div>
+
+                </form>
+
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      <section className="contact-form-section">
-        <div className="contact-container">
-          <div className="contact-form-wrapper">
-            <div className="contact-form-text">
-              <h2>Send Us a Message</h2>
-              <p>
-                Have questions about our resources, services, or facilities?
-                Fill out the form below and our team will get back to you as
-                soon as possible.
-              </p>
-            </div>
-            <form onSubmit={handleSubmit(onSubmit)} className="contact-form">
-              <div className="form-group">
-                <label htmlFor="name">Full Name</label>
-                <input
-                  {...register("name", { required: true })}
-                  type="text"
-                  id="name"
-                  placeholder="Enter your full name"
-                />
-                {errors.name && <span className="error">Name is required</span>}
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="email">Email Address</label>
-                <input
-                  {...register("email", {
-                    required: true,
-                    pattern: /^\S+@\S+\.\S+$/,
-                  })}
-                  type="email"
-                  id="email"
-                  placeholder="Enter your email address"
-                />
-                {errors.email && (
-                  <span className="error">Valid email is required</span>
-                )}
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="subject">Subject</label>
-                <select
-                  {...register("subject", { required: true })}
-                  id="subject"
-                >
-                  <option value="">Select a subject</option>
-                  <option value="general">General Inquiry</option>
-                  <option value="resources">Resource Questions</option>
-                  <option value="membership">Membership</option>
-                  <option value="events">Event Information</option>
-                  <option value="feedback">Feedback/Suggestions</option>
-                  <option value="other">Other</option>
-                </select>
-                {errors.subject && (
-                  <span className="error">Subject is required</span>
-                )}
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="message">Message</label>
-                <textarea
-                  {...register("message", { required: true })}
-                  id="message"
-                  rows="6"
-                  placeholder="Enter your message here..."
-                ></textarea>
-                {errors.message && (
-                  <span className="error">Message is required</span>
-                )}
-              </div>
-
-              <button type="submit" className="contact-submit-btn">
-                <FiSend className="btn-icon" /> Send Message
-              </button>
-            </form>
-          </div>
-        </div>
-      </section>
     </div>
   );
 };

@@ -2,6 +2,7 @@ import { useForm } from "react-hook-form";
 import axios from "axios";
 import { Server_URL } from "../../../utils/config";
 import { useNavigate, useLocation } from "react-router-dom";
+import { showErrorToast, showSuccessToast } from "../../../utils/toasthelper";
 import "./VerifyOtp.css";
 
 function VerifyOTP() {
@@ -13,14 +14,36 @@ function VerifyOTP() {
   const navigate = useNavigate();
   const location = useLocation();
   const email = location.state?.email || '';
+  const demoOtp = location.state?.demoOtp || '';
+
+  const handleResend = async () => {
+    if (!email) {
+      showErrorToast("Please enter an email address first.");
+      return;
+    }
+    try {
+      const res = await axios.post(`${Server_URL}users/forgot-password`, { email });
+      if (!res.data.error) {
+        showSuccessToast(res.data.message);
+      } else {
+        showErrorToast(res.data.message);
+      }
+    } catch (err) {
+      showErrorToast(err.response?.data?.message || "Failed to resend OTP");
+    }
+  };
 
   const onSubmit = async (data) => {
     try {
       const res = await axios.post(`${Server_URL}users/verify-otp`, data);
-      alert(res.data.message);
-      navigate("/resetpass", { state: { email: data.email } });
+      if (res.data.error) {
+        showErrorToast(res.data.message);
+      } else {
+        showSuccessToast(res.data.message);
+        navigate("/resetpass", { state: { email: data.email } });
+      }
     } catch (err) {
-      alert(err.response?.data?.message || "Invalid or expired OTP");
+      showErrorToast(err.response?.data?.message || "Invalid or expired OTP");
     }
   };
 

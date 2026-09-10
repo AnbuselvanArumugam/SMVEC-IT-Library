@@ -1,7 +1,8 @@
 import { useForm } from "react-hook-form";
 import axios from "axios";
 import { Server_URL } from "../../../utils/config";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
+import { showErrorToast, showSuccessToast } from "../../../utils/toasthelper";
 import "./ForgotPassword.css"; 
 
 function ForgotPassword() {
@@ -15,10 +16,14 @@ function ForgotPassword() {
   const onSubmit = async (data) => {
     try {
       const res = await axios.post(`${Server_URL}users/forgot-password`, data);
-      alert(res.data.message);
-      navigate("/verifyotp", { state: { email: data.email } });
+      if (res.data.error) {
+        showErrorToast(res.data.message);
+      } else {
+        showSuccessToast(res.data.message);
+        navigate("/verifyotp", { state: { email: data.email, demoOtp: res.data.otp } });
+      }
     } catch (err) {
-      alert(err.response?.data?.message || "Error sending OTP");
+      showErrorToast(err.response?.data?.message || "User email does not exist in our library records.");
     }
   };
 

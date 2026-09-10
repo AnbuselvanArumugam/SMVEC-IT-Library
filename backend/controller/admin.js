@@ -1,72 +1,120 @@
-const  {UserModel} = require("../model/UserModel");
-const bcrypt = require("bcryptjs");
-const JWT_SECRET = "12345@abcd12";
+const { UserModel } = require("../model/UserModel");
+const { hashPassword } = require("../utils/hash");
 const jwt = require("jsonwebtoken");
+const JWT_SECRET = process.env.JWT_SECRET || "smvec_secret_key_2026";
+
 const adminController = {};
 
 adminController.addLibrarian = async (req, res) => {
-    try {
-        const { name, email, password,role } = req.body;
-        const existingUser = await UserModel.findOne({ email });
-        if (existingUser) {
-            return res.status(400).json({ message: "Email already exists" });
-        }
+  try {
+    const { name, email, password, role } = req.body;
+    const cleanEmail = email ? email.trim().toLowerCase() : "";
+    const existingUser = await UserModel.findOne({ email: cleanEmail });
+    if (existingUser) {
+      return res.status(400).json({ error: true, message: "Email already exists" });
+    }
 
-        const hashedPassword = await bcrypt.hash(password, 10);
+    const hashedPassword = hashPassword(password);
 
-        const user = new UserModel({
-            name,
-      email,
+    const user = new UserModel({
+      name,
+      email: cleanEmail,
       password: hashedPassword,
-      role
-        });
-// console.log(user);
-        await user.save();
+      role: role || "librarian",
+    });
 
-        res.status(201).json({ message: "Librarian Added Successfully" });
-    } catch (error) {
-        console.error(error);
-        res.status(500).json({ message: "Internal Server Error" });
+    await user.save();
+    res.status(201).json({ error: false, message: "Librarian Added Successfully" });
+  } catch (error) {
+    console.error("Error adding librarian:", error);
+    res.status(500).json({ error: true, message: "Internal Server Error" });
+  }
+};
+
+adminController.register = async (req, res) => {
+  try {
+    const { name, email, password, specialKey } = req.body;
+    if (!name || !email || !password) {
+      return res.status(400).json({ error: true, message: "Name, email, and password are required" });
     }
-}
 
-adminController.login = async (req,res)=>{
-
-    try {
-        const {email,password} = req.body;
-        // console.log("email,password");
-        console.log(email,password);
-        // const email="abc@gmail.com";
-        // const password="123";
-        const user = await UserModel.findOne({ email });
-        // console.log("user");
-        // console.log(user);
-        // console.log("print")
-        // console.log(user);
-        if (!user) {
-            return res.status(400).json({ message: "Invalid email or password" });
-          }
-          if (user.role !== "admin") {
-            return res.status(403).json({ message: "Access denied. Admins only." });
-          }
-          const isMatch = await bcrypt.compare(password, user.password);
-          if (!isMatch) {
-            return res.status(400).json({ message: "Invalid email or password" });
-          }
-          const payload = {
-            id: user._id,
-            email: user.email,
-            name: user.name,
-            role: user.role,
-          };
-          const token = jwt.sign(payload, JWT_SECRET, { expiresIn: "24h" });
-          res.json({ message: "Login successful", token, user: { name: user.name, email: user.email, role: user.role } });
-        //   res.json({ message: "Login successful"});
-        
-    } catch (error) {
-        res.status(500).json({ message: "Server error", error: error.message });
+    const cleanEmail = email.trim().toLowerCase();
+    const existingUser = await UserModel.findOne({ email: cleanEmail });
+    if (existingUser) {
+      return res.status(400).json({ error: true, message: "An account with this email address already exists. Please log in instead." });
     }
-}
 
+    const trimmedKey = specialKey ? specialKey.trim() : "";
+    let assignedRole = "";
 
-module.exports = {adminController};
+    if (trimmedKey === "smvad2026") {
+      assignedRole = "admin";
+    } else if (trimmedKey === "smvlib2026") {
+      assignedRole = "librarian";
+    } else {
+      return res.status(400).json({
+        error: true,
+        message: "Invalid special authorization key! Enter 'smvlib2026' for Librarian or 'smvad2026' for Admin."
+      });
+    }
+
+    const hashedPassword = hashPassword(password);
+    const user = new UserModel({
+      name: name.trim(),
+      email: cleanEmail,
+      password: hashedPassword,
+      role: assignedRole,
+      stream: "Department of Information Technology (Staff)"
+    });
+
+    await user.save();
+    const roleTitle = assignedRole === "admin" ? "Administrator" : "Librarian";
+    res.status(201).json({
+      error: false,
+      message: `${roleTitle} account registered successfully! Please log in with your staff credentials.`,
+      role: assignedRole
+    });
+  } catch (error) {
+    console.error("Staff registration error:", error);
+    res.status(500).json({ error: true, message: "Internal server error during staff registration." });
+  }
+};
+
+adminController.login = async (req, res) => {
+  try {
+    const { email, password } = req.body;
+    if (!email || !password) {
+      return res.status(400).json({ error: true, message: "Email and password are required" });
+    }
+    const cleanEmail = email.trim().toLowerCase();
+    const user = await UserModel.findOne({ email: cleanEmail });
+
+    if (!user) {
+      return res.status(400).json({ error: true, message: "No account exists with this email address. Please register first." });
+    }
+    if (user.role !== "admin" && user.role !== "librarian") {
+      return res.status(403).json({ error: true, message: "Access denied. Admin & Librarian staff only. Students should log in via the Student Portal." });
+    }
+    const hashedPassword = hashPassword(password);
+    if (user.password !== hashedPassword) {
+      return res.status(400).json({ error: true, message: "Incorrect password. Please check your credentials." });
+    }
+    const payload = {
+      id: user._id,
+      email: user.email,
+      name: user.name,
+      role: user.role,
+    };
+    const token = jwt.sign(payload, JWT_SECRET, { expiresIn: "7d" });
+    res.json({
+      error: false,
+      message: "Login successful",
+      token,
+      user: { name: user.name, email: user.email, role: user.role },
+    });
+  } catch (error) {
+    res.status(500).json({ error: true, message: "Server error", details: error.message });
+  }
+};
+
+module.exports = { adminController };

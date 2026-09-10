@@ -6,6 +6,7 @@ const {checkRole} = require("../middlewares/checkRole");
 
 
 router.post("/login",adminController.login)
+router.post("/register", adminController.register)
 router.post("/addlibrarian",userAuth,checkRole("admin"),adminController.addLibrarian)
 
 

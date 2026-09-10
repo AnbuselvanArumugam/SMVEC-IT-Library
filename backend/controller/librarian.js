@@ -1,6 +1,6 @@
 const { UserModel } = require("../model/UserModel");
 const bcrypt = require("bcryptjs");
-const JWT_SECRET = "12345@abcd12";
+const JWT_SECRET = process.env.JWT_SECRET || "smvec_secret_key_2026";
 const jwt = require("jsonwebtoken");
 const { BorrowModel } = require("../model/BorrowModel");
 const { BookModel } = require("../model/BookModel");

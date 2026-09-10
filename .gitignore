@@ -1,4 +1,46 @@
+# Dependencies
+node_modules/
 frontend/node_modules/
 backend/node_modules/
+
+# Production builds
+dist/
+dist-ssr/
+frontend/dist/
+backend/dist/
+
+# Environment Variables
+.env
+.env.*
+!.env.example
 frontend/.env
+frontend/.env.*
+!frontend/.env.example
 backend/.env
+backend/.env.*
+!backend/.env.example
+
+# IDEs & System
+.idea/
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.DS_Store
+Thumbs.db
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Temporary test directories
+chrome_tmp/
+brave_tmp/
+tmp/
+*.tmp

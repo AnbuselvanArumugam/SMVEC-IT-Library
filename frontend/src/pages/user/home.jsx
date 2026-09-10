@@ -1,211 +1,374 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { Server_URL } from "../../utils/config";
 import axios from "axios";
-import "./home.css";
-import { Link } from "react-router-dom";
-import { FiBook, FiSearch, FiClock, FiUser, FiCalendar } from "react-icons/fi";
+import { Link, useNavigate } from "react-router-dom";
+import { 
+  BookOpen, Search, Layers, Clock, Calendar, ChevronRight, 
+  ArrowRight, ShieldCheck, Award, FileSpreadsheet, Download
+} from "lucide-react";
 import Preloader from "../../components/Preloader";
+import smvecLogo from "../../assets/smvec-logo.svg";
+import fallbackBooksData from "../../assets/all_books.json";
+import "./home.css";
+
+const defaultArrivals = (fallbackBooksData || []).slice(0, 8).map((b, i) => ({ ...b, _id: b.bookId || `fallback-${i}` }));
+const defaultCatMap = {};
+(fallbackBooksData || []).forEach((b) => {
+  if (b.category) defaultCatMap[b.category] = (defaultCatMap[b.category] || 0) + 1;
+});
+const defaultCategories = Object.keys(defaultCatMap).map((catName) => ({
+  category: catName,
+  count: defaultCatMap[catName],
+  coverImage: fallbackBooksData.find((b) => b.category === catName)?.coverImage
+}));
+const defaultStats = { totalCategories: defaultCategories.length, totalBooks: fallbackBooksData.length };
 
 export default function Home() {
-  const [categories, setCategories] = useState([]);
-  const [newArrivals, setNewArrivals] = useState([]);
-  const [stats, setStats] = useState({
-    totalBooks: 0,
-    availableBooks: 0,
-    students: 0
-  });
-  const [loading, setLoading] = useState(true);
+  const [categories, setCategories] = useState(defaultCategories);
+  const [newArrivals, setNewArrivals] = useState(defaultArrivals);
+  const [stats, setStats] = useState(defaultStats);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
 
-  // const fetchData = async () => {
-  //   try {
+  const fetchData = useCallback(async () => {
+    try {
+      let loadedStats = { totalCategories: defaultCategories.length, totalBooks: fallbackBooksData.length };
+      let loadedCategories = [];
+      let loadedArrivals = [];
 
-  //     setLoading(true);
-  //     const categoriesResponse = await axios.get(Server_URL + 'books');
-  //     if (categoriesResponse.data.error) {
-  //       alert(categoriesResponse.data.message);
-  //     } else {
-  //       console.log("category")
-  //       console.log(categoriesResponse.data.books)
-  //       const {books} = categoriesResponse.data;
+      try {
+        const { data } = await axios.get(Server_URL + "home");
+        if (!data.error && data.newArrivals?.length > 0) {
+          loadedStats = data.stats || loadedStats;
+          loadedCategories = data.categories || [];
+          loadedArrivals = data.newArrivals || [];
+        }
+      } catch (err) {
+        console.log("Home API notice, using local JSON dataset fallback...");
+      }
 
-  //       const categoryCountMap = {};
-  //     books.forEach((book) => {
-  //       const cat = book.category;
-  //       categoryCountMap[cat] = (categoryCountMap[cat] || 0) + 1;
-  //     });
+      if (!loadedArrivals || loadedArrivals.length === 0) {
+        const mappedFallback = fallbackBooksData.map((b, i) => ({ ...b, _id: b.bookId || `fallback-${i}` }));
+        loadedArrivals = mappedFallback.slice(0, 8);
+        
+        const catMap = {};
+        mappedFallback.forEach((b) => {
+          catMap[b.category] = (catMap[b.category] || 0) + 1;
+        });
+        loadedCategories = Object.keys(catMap).map((catName) => ({
+          category: catName,
+          count: catMap[catName],
+          coverImage: mappedFallback.find((b) => b.category === catName)?.coverImage
+        }));
+        loadedStats = { totalCategories: loadedCategories.length, totalBooks: mappedFallback.length };
+      }
 
-  //     setCategoryCount(categoryCountMap);
-
-  //       setCategories(books);
-  //     }
-
-      
-  //     const arrivalsResponse = await axios.get(Server_URL + 'books/new');
-  //     console.log(arrivalsResponse);
-  //     if (!arrivalsResponse.data.error) {
-  //       setNewArrivals(arrivalsResponse.data.books);
-  //       setStats(arrivalsResponse.data);
-  //     }
-
-  //   } catch (error) {
-  //     console.error("Error fetching data:", error);
-  //   }
-  //    finally {
-  //     setLoading(false);
-  //   }
-  // };
-
-
- const fetchData = React.useCallback(async () => {
-  try {
-    setLoading(true);
-    const { data } = await axios.get(Server_URL + "home");
-    if (!data.error) {
-      setStats(data.stats);
-      setCategories(data.categories);
-      setNewArrivals(data.newArrivals);
+      setStats(loadedStats);
+      setCategories(loadedCategories);
+      setNewArrivals(loadedArrivals);
+    } catch (error) {
+      console.error("Error fetching homepage data:", error);
+    } finally {
+      setLoading(false);
     }
-  } catch (error) {
-    console.error("Error fetching data:", error);
-  } finally {
-    setLoading(false);
-  }
-}, []);
+  }, []);
 
   useEffect(() => {
     fetchData();
   }, [fetchData]);
 
-   if (loading) return <Preloader />;  
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    if (searchQuery.trim()) {
+      navigate(`/books?search=${encodeURIComponent(searchQuery.trim())}`);
+    }
+  };
+
+  if (loading && categories.length === 0) return <Preloader />;
 
   return (
-    <div className="library-homepage">
- 
-      <header className="hero-section">
-        <div className="hero-overlay"></div>
-        <div className="container hero-content">
-          <h1 className="hero-title">Welcome to College Central Library</h1>
-          <p className="hero-subtitle">Access academic resources, textbooks, and research materials</p>
-          
-          
-          
-          <div className="hero-buttons">
-            <Link to="/books" className="btn btn-primary">
-            <FiBook size={18} className="mr-2" />
-              Browse collections 
-            </Link>
-          
-          </div>
-        </div>
-      </header>
-
-     
-      <section className="stats-section">
-        <div className="container">
-          <div className="stats-grid">
-          <div className="stat-cardhome">
-              <FiBook className="stat-icon" />
-              <h3>{stats.totalCategories}+</h3>
-              <p>Total Categories</p>
-            </div>
-            <div className="stat-cardhome">
-              <FiBook className="stat-icon" />
-              <h3>{stats.totalBooks}+</h3>
-              <p>Total Books</p>
-            </div>
-           
-            <div className="stat-cardhome">
-              <FiUser className="stat-icon" />
-              <h3>{stats.totalActiveStudents}</h3>
-              <p>Active Students</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="categories-section">
-        <div className="container">
-          <h2 className="section-title">Browse By Categories</h2>
-          <p className="section-subtitle">Find resources for your courses</p>
-          
-          <div className="categories-grid">
-  {categories.map((cat, index) => (
-    <div key={index} className="category-card">
-      <div className="category-img-container">
-        <img 
-          src={cat.coverImage || "/images/default-subject.jpg"} 
-          alt={cat.category} 
-          loading="lazy"
-        />
-      </div>
-      <div className="category-info">
-        <h3>{cat.category}</h3>
-        <p>Books: {cat.count}</p>
-        <Link to={`/books?category=${cat.category}`} className="btn btn-outline">
-          View Collection
-        </Link>
-      </div>
-    </div>
-  ))}
-</div>
-
-          
-          <div className="text-center">
-            <Link to="/category" className="btn btn-view-all">
-              View All Categories
-            </Link>
-          </div>
-        </div>
-      </section>
-
-    
-      <section className="na-section">
-  <div className="na-container">
-    <h2 className="na-heading">New Arrivals</h2>
-    <p className="na-subheading">Recently added to our collection</p>
-    
-    <div className="na-grid-container">  
-      {newArrivals.map((book, index) => (
-        <div key={index} className="na-book-item">
-          <div className="na-cover-wrapper">
-            <img 
-              src={book.coverImage || "/images/default-book.jpg"} 
-              alt={book.title} 
-              className="na-cover-image"
-              loading="lazy"
-            />
-          </div>
-          <div className="na-book-info">
-            <h3 className="na-book-title">{book.title}</h3>
-            <p className="na-book-author">{book.author}</p>
-            <span className="na-book-category">{book.category}</span>
-          </div>
-        </div>
-      ))}
-    </div>
-  </div>
-</section>
-
+    <div className="smvec-homepage">
       
-      <section className="hours-section">
+      {/* 1. Clean SMVEC Hero Banner */}
+      <section className="smvec-hero-section">
         <div className="container">
-          <h2 className="section-title">Library Hours</h2>
-          <div className="hours-grid">
-            <div className="hours-card">
-              <FiClock className="hours-icon" />
-              <h3>Regular Hours</h3>
-              <p>Monday - Friday: 8:00 AM - 8:00 PM</p>
-              <p>Saturday: 10:00 AM - 5:00 PM</p>
-              <p>Sunday: Closed</p>
+          <div className="row align-items-center">
+            
+            <div className="col-lg-7">
+              <div className="hero-badge-pill">
+                <img src={smvecLogo} alt="SMVEC Crest" style={{ height: "22px", width: "auto" }} />
+                <span>Department of Information Technology</span>
+              </div>
+              
+              <h1 className="hero-heading">
+                Sri Manakula Vinayagar Engineering College
+              </h1>
+              
+              <p className="hero-subheading">
+                IT Department Digital Library Portal — Browse prescribed semester course textbooks, reference guides, and technical publications.
+              </p>
+
+              {/* Search Box */}
+              <form onSubmit={handleSearchSubmit} className="hero-search-box mb-3">
+                <Search size={20} className="ms-2 text-secondary" />
+                <input
+                  type="text"
+                  placeholder="Search books by title, author, or category..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="hero-search-input"
+                />
+                <button type="submit" className="btn btn-smvec-gold px-4 py-2">
+                  Search
+                </button>
+              </form>
+
+              {/* IT Categories Bar */}
+              <div className="d-flex flex-wrap align-items-center gap-2 small">
+                <span className="text-warning fw-bold">Quick Streams:</span>
+                <Link to="/books?category=Artificial Intelligence" className="badge badge-smvec-gold text-decoration-none">
+                  AI &amp; ML
+                </Link>
+                <Link to="/books?category=Web Development" className="badge badge-smvec-gold text-decoration-none">
+                  Web Dev
+                </Link>
+                <Link to="/books?category=Data Science" className="badge badge-smvec-gold text-decoration-none">
+                  Data Science
+                </Link>
+                <Link to="/books?category=Cyber Security" className="badge badge-smvec-gold text-decoration-none">
+                  Cyber Security
+                </Link>
+                <Link to="/books?category=Cloud Computing" className="badge badge-smvec-gold text-decoration-none">
+                  Cloud
+                </Link>
+              </div>
             </div>
-            <div className="hours-card">
-              <FiCalendar className="hours-icon" />
-              <h3>Exam Period</h3>
-              <p>Monday - Sunday: 7:00 AM - 11:00 PM</p>
+
+            {/* Right Side Institution Card */}
+            <div className="col-lg-5 d-none d-lg-block">
+              <div className="smvec-card p-4 text-center bg-white text-dark shadow-md" style={{ borderRadius: "12px" }}>
+                <div className="d-flex justify-content-center mb-3">
+                  <img src={smvecLogo} alt="SMVEC Emblem" style={{ height: "95px", width: "auto", display: "block" }} />
+                </div>
+                <h4 className="fw-bold text-primary mb-1">SMVEC Digital Library</h4>
+                <p className="small text-muted mb-3">
+                  Department of Information Technology
+                </p>
+                <div className="p-3 bg-light rounded text-start small mb-3 border">
+                  <div className="d-flex justify-content-between mb-1">
+                    <span className="text-muted">Library Access:</span>
+                    <span className="fw-bold text-success">Active Online</span>
+                  </div>
+                  <div className="d-flex justify-content-between">
+                    <span className="text-muted">Student Borrowing:</span>
+                    <span className="fw-bold text-primary">3 Books / Loan</span>
+                  </div>
+                </div>
+                <Link to="/books" className="btn btn-smvec-primary w-100 py-2">
+                  <BookOpen size={16} /> View Book Catalog
+                </Link>
+              </div>
             </div>
+
           </div>
         </div>
       </section>
+
+      {/* 2. Stats Bar Section (Active Students Count Removed) */}
+      <section className="py-4 bg-white border-bottom shadow-sm">
+        <div className="container">
+          <div className="row g-3 justify-content-center">
+            
+            <div className="col-md-5 col-lg-4">
+              <div className="stat-card-box">
+                <div className="stat-icon-badge">
+                  <Layers size={24} />
+                </div>
+                <div>
+                  <h3 className="fw-bold mb-0 text-dark">{stats.totalCategories || 0}+</h3>
+                  <p className="text-muted small mb-0 fw-semibold">IT Academic Categories</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="col-md-5 col-lg-4">
+              <div className="stat-card-box">
+                <div className="stat-icon-badge">
+                  <BookOpen size={24} />
+                </div>
+                <div>
+                  <h3 className="fw-bold mb-0 text-dark">{stats.totalBooks || 0}+</h3>
+                  <p className="text-muted small mb-0 fw-semibold">Total Library Books</p>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      {/* 3. Browse By Subject Categories */}
+      <section className="py-5" style={{ backgroundColor: "#f4f6f9" }}>
+        <div className="container">
+          <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-end mb-4">
+            <div>
+              <span className="badge badge-smvec-blue mb-1">Subject Categories</span>
+              <h2 className="section-title mb-0">IT Course Subject Collections</h2>
+              <p className="section-subtitle">Prescribed semester textbooks and reference works</p>
+            </div>
+            <Link to="/category" className="btn btn-smvec-outline mt-3 mt-md-0">
+              View All Categories <ArrowRight size={16} />
+            </Link>
+          </div>
+
+          <div className="row g-4">
+            {categories.slice(0, 6).map((cat, index) => (
+              <div key={index} className="col-lg-4 col-md-6">
+                <div className="smvec-card h-100 d-flex flex-column justify-content-between overflow-hidden">
+                  <div>
+                    <div className="position-relative" style={{ height: "150px", backgroundColor: "#35429A" }}>
+                      <img
+                        src={cat.coverImage || `https://picsum.photos/seed/${cat.category || index}/400/200`}
+                        alt={cat.category}
+                        style={{ width: "100%", height: "100%", objectFit: "cover", opacity: 0.85 }}
+                        loading="lazy"
+                      />
+                      <span className="badge badge-smvec-gold position-absolute bottom-0 end-0 m-3">
+                        {cat.count || 0} Books
+                      </span>
+                    </div>
+                    <div className="p-3">
+                      <h5 className="fw-bold text-dark mb-1">{cat.category}</h5>
+                      <p className="text-muted small mb-0">
+                        Reference textbooks and lab materials for {cat.category}.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="p-3 pt-0">
+                    <Link
+                      to={`/books?category=${encodeURIComponent(cat.category)}`}
+                      className="btn btn-smvec-primary w-100 justify-content-center"
+                    >
+                      Browse {cat.category} <ChevronRight size={16} />
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 4. New Arrivals */}
+      <section className="py-5 bg-white border-top border-bottom">
+        <div className="container">
+          <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-end mb-4">
+            <div>
+              <span className="badge badge-smvec-gold mb-1">New Arrivals</span>
+              <h2 className="section-title mb-0">Recently Added Textbooks</h2>
+              <p className="section-subtitle">Books added to our departmental collection</p>
+            </div>
+            <Link to="/books" className="btn btn-smvec-primary mt-3 mt-md-0">
+              View Catalog <ArrowRight size={16} />
+            </Link>
+          </div>
+
+          <div className="row g-4">
+            {newArrivals.slice(0, 4).map((book, index) => (
+              <div key={index} className="col-lg-3 col-md-6">
+                <div className="smvec-card h-100 d-flex flex-column justify-content-between">
+                  <div>
+                    <div className="p-3 text-center bg-light border-bottom" style={{ height: "180px" }}>
+                      <img
+                        src={book.coverImage || "https://images.unsplash.com/photo-1532012197267-da84d127e765?auto=format&fit=crop&w=300&q=80"}
+                        alt={book.title}
+                        style={{ maxHeight: "100%", width: "auto", objectFit: "contain" }}
+                        loading="lazy"
+                      />
+                    </div>
+                    <div className="p-3">
+                      <span className="badge badge-smvec-blue mb-1">{book.category}</span>
+                      <h6 className="fw-bold text-dark text-truncate mb-1" title={book.title}>
+                        {book.title}
+                      </h6>
+                      <p className="text-muted small text-truncate mb-0">by {book.author}</p>
+                    </div>
+                  </div>
+
+                  <div className="p-3 pt-0 d-flex align-items-center justify-content-between border-top mt-2">
+                    <span className="badge badge-success-soft">
+                      {book.availableCopies > 0
+                        ? (book.totalCopies > 1 ? `${book.availableCopies}/${book.totalCopies} Available` : "1 Copy Available")
+                        : "Issued"
+                      }
+                    </span>
+                    <Link to={`/bookdetails/${book._id}`} className="btn btn-sm btn-smvec-outline py-1 px-2.5 small">
+                      Details
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 5. Library Guidelines */}
+      <section className="py-5" style={{ backgroundColor: "#35429A", color: "#ffffff" }}>
+        <div className="container">
+          <div className="row g-4 align-items-center">
+            
+            <div className="col-lg-7">
+              <span className="badge badge-smvec-gold mb-2">Library Information</span>
+              <h2 className="fw-bold text-white mb-3" style={{ fontSize: "2rem" }}>
+                IT Department Library Hours &amp; Guidelines
+              </h2>
+              <p className="text-slate-200 mb-4" style={{ lineHeight: "1.6" }}>
+                The SMVEC IT Department Library is located in the IT Block, offering curriculum textbooks, project reports, and reference access.
+              </p>
+              
+              <div className="row g-3">
+                <div className="col-md-6">
+                  <div className="p-3 rounded bg-white text-dark">
+                    <h6 className="fw-bold text-primary mb-1"><Clock size={16} className="me-1" /> Regular Hours</h6>
+                    <p className="small text-muted mb-0">Monday – Saturday: 8:30 AM – 6:00 PM</p>
+                  </div>
+                </div>
+                <div className="col-md-6">
+                  <div className="p-3 rounded bg-white text-dark">
+                    <h6 className="fw-bold text-primary mb-1"><Calendar size={16} className="me-1" /> Exam Extended Hours</h6>
+                    <p className="small text-muted mb-0">Exam Period: 8:00 AM – 8:00 PM</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="col-lg-5">
+              <div className="smvec-card p-4 text-dark bg-white">
+                <h5 className="fw-bold text-primary mb-3"><ShieldCheck size={20} className="me-1" /> Borrowing Rules</h5>
+                <ul className="list-unstyled small d-flex flex-column gap-2 mb-4">
+                  <li className="d-flex align-items-start gap-2">
+                    <span className="badge badge-smvec-gold">1</span> Max 3 books per student at a time.
+                  </li>
+                  <li className="d-flex align-items-start gap-2">
+                    <span className="badge badge-smvec-gold">2</span> Standard lending period is 14 days.
+                  </li>
+                  <li className="d-flex align-items-start gap-2">
+                    <span className="badge badge-smvec-gold">3</span> Issue requests approved by IT Department Librarian.
+                  </li>
+                </ul>
+                <Link to="/books" className="btn btn-smvec-gold w-100 justify-content-center">
+                  <BookOpen size={16} /> Request Book Issue
+                </Link>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
     </div>
   );
 }

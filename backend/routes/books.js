@@ -9,7 +9,7 @@ router.post("/add",userAuth,checkRole(["admin", "librarian"]),upload.single("cov
 router.get("/issued",userAuth,checkRole("user"),booksController.getIssuedBooks)
 
 router.get("/",booksController.getAllBooks)
-router.get("/issuedrequest",booksController.getIssuedRequest)
+router.get("/issuedrequest", userAuth, checkRole(["admin", "librarian"]), booksController.getIssuedRequest);
 router.get("/new",booksController.getLatestBooks)
 router.get("/:id",booksController.getParticularBook)
 router.delete("/delete/:id",userAuth,checkRole(["admin", "librarian"]),booksController.deleteBook)

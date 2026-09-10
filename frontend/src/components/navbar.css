@@ -1,165 +1,139 @@
-.navbar {
-    background-color: #2c3e50;
-    padding: 1rem;
-    position: sticky;
-    top: 0;
-    z-index: 1000;
-  }
-  
-  .navbar-container {
-    max-width: 1200px;
-    margin: 0 auto;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 0 1rem;
-  }
-  
-  
-  .navbar-brand {
-    display: flex;
-    align-items: center;
-    text-decoration: none;
-    color: white;
-    font-weight: bold;
-    font-size: 1.2rem;
-  }
-  
-  .logo-icon {
-    margin-right: 0.5rem;
-    font-size: 1.5rem;
-  }
-  
+/* Compact Top Bar & Left Sidebar Drawer */
+.smvec-compact-topbar {
+  background: #35429A;
+  color: #ffffff;
+  height: 52px;
+  position: sticky;
+  top: 0;
+  z-index: 1040;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+}
 
-  .navbar-toggle {
-    background: transparent;
-    border: none;
-    cursor: pointer;
-    display: none;
-    flex-direction: column;
-    justify-content: space-between;
-    height: 24px;
-    width: 30px;
-    padding: 0;
-  }
-  
-  .toggle-bar {
-    background: white;
-    height: 3px;
-    width: 100%;
-    border-radius: 2px;
-    transition: all 0.3s ease;
-  }
-  
-  .navbar-toggle.open .toggle-bar:nth-child(1) {
-    transform: translateY(8px) rotate(45deg);
-  }
-  
-  .navbar-toggle.open .toggle-bar:nth-child(2) {
-    opacity: 0;
-  }
-  
-  .navbar-toggle.open .toggle-bar:nth-child(3) {
-    transform: translateY(-8px) rotate(-45deg);
-  }
-  
-  
-  .navbar-links {
-    display: flex;
-    align-items: center;
-    gap: 1.5rem;
-  }
-  
-  .nav-link {
-    color: white;
-    text-decoration: none;
-    padding: 0.5rem;
-    transition: color 0.3s ease;
-  }
-  
-  .nav-link:hover {
-    color: #3498db;
-  }
-  
- 
-  .auth-section {
-    display: flex;
-    gap: 1rem;
-    margin-left: 1rem;
-  }
-  
-  .login-btn, .signup-btn, .logout-btn {
-    padding: 0.5rem 1rem;
-    border-radius: 4px;
-    text-decoration: none;
-    font-weight: 500;
-    transition: all 0.3s ease;
-  }
-  
-  .login-btn {
-    color: white;
-    background-color: transparent;
-    border: 1px solid white;
-  }
-  
-  .login-btn:hover {
-    background-color: rgba(255, 255, 255, 0.1);
-  }
-  
-  .signup-btn {
-    color: white;
-    background-color: #3498db;
-    border: 1px solid #3498db;
-  }
-  
-  .signup-btn:hover {
-    background-color: #2980b9;
-  }
-  
-  .logout-btn {
-    color: white;
-    background-color: #e74c3c;
-    border: 1px solid #e74c3c;
-    cursor: pointer;
-    font-family: inherit;
-  }
-  
-  .logout-btn:hover {
-    background-color: #c0392b;
-  }
-  
-  
-  @media (max-width: 768px) {
-    .navbar-toggle {
-      display: flex;
-    }
-  
-    .navbar-links {
-      position: fixed;
-      top: 70px;
-      left: 0;
-      width: 100%;
-      background-color: #2c3e50;
-      flex-direction: column;
-      align-items: center;
-      padding: 1rem 0;
-      gap: 1rem;
-      transform: translateY(-100%);
-      transition: transform 0.3s ease;
-    }
-  
-    .navbar-links.show {
-      transform: translateY(0);
-    }
-  
-    .auth-section {
-      margin: 1rem 0 0;
-      flex-direction: column;
-      width: 80%;
-    }
-  
-    .login-btn, .signup-btn, .logout-btn {
-      width: 100%;
-      text-align: center;
-    }
-  }
+.topbar-menu-btn {
+  background: transparent;
+  border: none;
+  color: #ffffff;
+  padding: 0.35rem 0.5rem;
+  border-radius: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  transition: background 0.2s ease;
+}
+
+.topbar-menu-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.topbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  text-decoration: none;
+  color: #ffffff;
+}
+
+.topbar-logo {
+  height: 28px;
+  width: auto;
+}
+
+.topbar-title {
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: #ffffff;
+  line-height: 1.1;
+}
+
+.topbar-sub {
+  font-size: 0.7rem;
+  color: #DBA328;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* Slide-out Left Drawer Overlay */
+.drawer-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 1050;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+.drawer-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.left-sidebar-drawer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 280px;
+  height: 100vh;
+  background: #35429A;
+  color: #ffffff;
+  z-index: 1060;
+  transform: translateX(-100%);
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  display: flex;
+  flex-direction: column;
+  box-shadow: 4px 0 25px rgba(0, 0, 0, 0.3);
+}
+
+.left-sidebar-drawer.open {
+  transform: translateX(0);
+}
+
+.drawer-header {
+  padding: 1.25rem 1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #2b3680;
+}
+
+.drawer-body {
+  padding: 1rem 0;
+  flex-grow: 1;
+  overflow-y: auto;
+}
+
+.drawer-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1.25rem;
+  color: #e2e8f0;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.92rem;
+  border-left: 4px solid transparent;
+  transition: all 0.2s ease;
+}
+
+.drawer-nav-item:hover,
+.drawer-nav-item.active {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.drawer-nav-item.active {
+  border-left-color: #DBA328;
+  color: #DBA328;
+}
+
+.drawer-footer {
+  padding: 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.15);
+  background: #2b3680;
+}
