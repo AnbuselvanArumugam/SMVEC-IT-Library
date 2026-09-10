@@ -49,7 +49,18 @@ export default function Register() {
       navigate("/login");
     } catch (apiErr) {
       console.error("Student Registration Error:", apiErr);
-      const msg = apiErr.response?.data?.message || apiErr.response?.data?.error || "Registration failed. Please verify your details or network connection.";
+      let msg = "Registration failed. Please verify your details.";
+      if (apiErr.response?.data && typeof apiErr.response.data === "object" && apiErr.response.data.message) {
+        msg = apiErr.response.data.message;
+      } else if (apiErr.response?.data && typeof apiErr.response.data === "object" && typeof apiErr.response.data.error === "string") {
+        msg = apiErr.response.data.error;
+      } else if (apiErr.response?.status === 400) {
+        msg = "Invalid registration details or email already registered.";
+      } else if (apiErr.response?.status === 500) {
+        msg = "Server error. Please ensure Supabase credentials and schema are configured.";
+      } else if (apiErr.message && !apiErr.message.includes("<!DOCTYPE") && !apiErr.message.includes("Unexpected token")) {
+        msg = apiErr.message;
+      }
       showErrorToast(msg);
     }
   };
@@ -84,7 +95,18 @@ export default function Register() {
       navigate("/admin-login");
     } catch (apiErr) {
       console.error("Staff Registration Error:", apiErr);
-      const msg = apiErr.response?.data?.message || apiErr.response?.data?.error || "Registration failed. Please verify your authorization key (smvlib2026 / smvad2026) or connection.";
+      let msg = "Registration failed. Please verify your authorization key (smvlib2026 / smvad2026).";
+      if (apiErr.response?.data && typeof apiErr.response.data === "object" && apiErr.response.data.message) {
+        msg = apiErr.response.data.message;
+      } else if (apiErr.response?.data && typeof apiErr.response.data === "object" && typeof apiErr.response.data.error === "string") {
+        msg = apiErr.response.data.error;
+      } else if (apiErr.response?.status === 400) {
+        msg = "Invalid registration details or staff account already exists.";
+      } else if (apiErr.response?.status === 500) {
+        msg = "Server error. Please verify Supabase service connection.";
+      } else if (apiErr.message && !apiErr.message.includes("<!DOCTYPE") && !apiErr.message.includes("Unexpected token")) {
+        msg = apiErr.message;
+      }
       showErrorToast(msg);
     }
   };

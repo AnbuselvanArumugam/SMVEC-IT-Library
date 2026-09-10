@@ -14,7 +14,7 @@ userController.userRegistration = async (req, res) => {
     }
 
     if (!supabase) {
-      return res.status(500).json({ error: true, message: "Database service not configured" });
+      return res.status(500).json({ error: true, message: "Database service not configured in backend environment" });
     }
 
     const cleanEmail = email.trim().toLowerCase();
@@ -42,30 +42,87 @@ userController.userRegistration = async (req, res) => {
       year: assignedRole === "user" ? (Number(year) || 1) : 4
     };
 
-    // Create user in Supabase Auth (which triggers profile sync via PostgreSQL trigger)
-    const { data: authData, error: authError } = await supabase.auth.admin.createUser({
-      email: cleanEmail,
-      password: password,
-      email_confirm: true,
-      user_metadata: userMeta
-    });
+    // Check if profile already exists
+    try {
+      const { data: existingProfile } = await supabase
+        .from("profiles")
+        .select("id, email")
+        .eq("email", cleanEmail)
+        .maybeSingle();
 
-    if (authError) {
-      if (authError.message?.toLowerCase().includes("already") || authError.status === 422) {
+      if (existingProfile) {
+        return res.status(400).json({
+          error: true,
+          message: "An account with this email address already exists. Please log in instead."
+        });
+      }
+    } catch (checkErr) {
+      console.log("Profile existence check notice:", checkErr.message);
+    }
+
+    // Create user in Supabase Auth (tries admin.createUser first, then falls back to signUp)
+    let authUser = null;
+    let authError = null;
+
+    try {
+      const adminRes = await supabase.auth.admin.createUser({
+        email: cleanEmail,
+        password: password,
+        email_confirm: true,
+        user_metadata: userMeta
+      });
+      if (adminRes.data?.user) {
+        authUser = adminRes.data.user;
+      } else {
+        authError = adminRes.error;
+      }
+    } catch (e) {
+      authError = e;
+    }
+
+    if (!authUser) {
+      try {
+        const signUpRes = await supabase.auth.signUp({
+          email: cleanEmail,
+          password: password,
+          options: {
+            data: userMeta
+          }
+        });
+        if (signUpRes.data?.user) {
+          authUser = signUpRes.data.user;
+          authError = null;
+        } else if (signUpRes.error) {
+          authError = signUpRes.error;
+        }
+      } catch (e) {
+        authError = e;
+      }
+    }
+
+    if (authError && !authUser) {
+      const errMsg = authError.message || "Failed to create authentication account";
+      if (errMsg.toLowerCase().includes("already") || authError.status === 422) {
         return res.status(400).json({ error: true, message: "An account with this email address already exists. Please log in instead." });
       }
-      return res.status(400).json({ error: true, message: authError.message });
+      return res.status(400).json({ error: true, message: errMsg });
     }
 
     // Ensure profile row exists in public.profiles
-    await supabase.from("profiles").upsert({
-      id: authData.user.id,
-      name: userMeta.name,
-      email: cleanEmail,
-      role: assignedRole,
-      stream: userMeta.stream,
-      year: userMeta.year
-    });
+    if (authUser) {
+      try {
+        await supabase.from("profiles").upsert({
+          id: authUser.id,
+          name: userMeta.name,
+          email: cleanEmail,
+          role: assignedRole,
+          stream: userMeta.stream,
+          year: userMeta.year
+        });
+      } catch (profErr) {
+        console.warn("Profile table sync notice:", profErr.message);
+      }
+    }
 
     const roleTitle = assignedRole === "admin" ? "Administrator" : assignedRole === "librarian" ? "Librarian" : "Student";
     res.status(201).json({
@@ -75,7 +132,7 @@ userController.userRegistration = async (req, res) => {
     });
   } catch (error) {
     console.error("userRegistration error:", error);
-    res.status(500).json({ error: true, message: "Internal server error during registration" });
+    res.status(500).json({ error: true, message: "Internal server error during registration: " + (error.message || "") });
   }
 };
 

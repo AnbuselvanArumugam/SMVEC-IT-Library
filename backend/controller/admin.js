@@ -80,28 +80,85 @@ adminController.register = async (req, res) => {
       year: 4
     };
 
-    const { data: authData, error: authError } = await supabase.auth.admin.createUser({
-      email: cleanEmail,
-      password,
-      email_confirm: true,
-      user_metadata: userMeta
-    });
+    // Check if profile already exists
+    try {
+      const { data: existingProfile } = await supabase
+        .from("profiles")
+        .select("id, email")
+        .eq("email", cleanEmail)
+        .maybeSingle();
 
-    if (authError) {
-      if (authError.message?.toLowerCase().includes("already") || authError.status === 422) {
-        return res.status(400).json({ error: true, message: "An account with this email address already exists. Please log in instead." });
+      if (existingProfile) {
+        return res.status(400).json({
+          error: true,
+          message: "An account with this email address already exists. Please log in instead."
+        });
       }
-      return res.status(400).json({ error: true, message: authError.message });
+    } catch (checkErr) {
+      console.log("Profile check notice:", checkErr.message);
     }
 
-    await supabase.from("profiles").upsert({
-      id: authData.user.id,
-      name: userMeta.name,
-      email: cleanEmail,
-      role: assignedRole,
-      stream: userMeta.stream,
-      year: userMeta.year
-    });
+    let authUser = null;
+    let authError = null;
+
+    try {
+      const adminRes = await supabase.auth.admin.createUser({
+        email: cleanEmail,
+        password,
+        email_confirm: true,
+        user_metadata: userMeta
+      });
+      if (adminRes.data?.user) {
+        authUser = adminRes.data.user;
+      } else {
+        authError = adminRes.error;
+      }
+    } catch (e) {
+      authError = e;
+    }
+
+    if (!authUser) {
+      try {
+        const signUpRes = await supabase.auth.signUp({
+          email: cleanEmail,
+          password,
+          options: {
+            data: userMeta
+          }
+        });
+        if (signUpRes.data?.user) {
+          authUser = signUpRes.data.user;
+          authError = null;
+        } else if (signUpRes.error) {
+          authError = signUpRes.error;
+        }
+      } catch (e) {
+        authError = e;
+      }
+    }
+
+    if (authError && !authUser) {
+      const errMsg = authError.message || "Failed to create authentication account";
+      if (errMsg.toLowerCase().includes("already") || authError.status === 422) {
+        return res.status(400).json({ error: true, message: "An account with this email address already exists. Please log in instead." });
+      }
+      return res.status(400).json({ error: true, message: errMsg });
+    }
+
+    if (authUser) {
+      try {
+        await supabase.from("profiles").upsert({
+          id: authUser.id,
+          name: userMeta.name,
+          email: cleanEmail,
+          role: assignedRole,
+          stream: userMeta.stream,
+          year: userMeta.year
+        });
+      } catch (profErr) {
+        console.warn("Profile table sync notice:", profErr.message);
+      }
+    }
 
     const roleTitle = assignedRole === "admin" ? "Administrator" : "Librarian";
     res.status(201).json({
