@@ -43,4 +43,5 @@ pnpm-debug.log*
 chrome_tmp/
 brave_tmp/
 tmp/
-*.tmp
+*.tmp
+SMVEC-IT-Library.zip
