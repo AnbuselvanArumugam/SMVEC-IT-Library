@@ -312,41 +312,74 @@ booksController.issueBook = async(req,res)=>{
 
 booksController.reqIssueBook = async (req, res) => {
   try {
-    const userid = req.userInfo.id;
+    const userid = req.userInfo?.id;
+    const userEmail = req.userInfo?.email ? req.userInfo.email.trim().toLowerCase() : "";
     const { bookid } = req.params;
     const mongoose = require("mongoose");
     const { UserModel } = require("../model/UserModel");
 
-    // Check if book exists by ObjectId or bookId / isbn
+    // 1. Check if book exists in MongoDB by ObjectId, bookId, or isbn
     let book = null;
     if (mongoose.Types.ObjectId.isValid(bookid)) {
       book = await BookModel.findById(bookid);
     }
     if (!book) {
-      book = await BookModel.findOne({ $or: [{ bookId: bookid }, { isbn: bookid }] });
+      book = await BookModel.findOne({ $or: [{ bookId: bookid }, { isbn: bookid }, { title: new RegExp(`^${bookid}$`, "i") }] });
     }
+
+    // If still not found in MongoDB, search seed file and auto-insert into DB
     if (!book) {
-      return res.status(404).json({ error: true, message: "Book record not found in inventory" });
+      const fs = require("fs");
+      const path = require("path");
+      const seedFile = path.join(__dirname, "../utils/all_books_seed.json");
+      if (fs.existsSync(seedFile)) {
+        const seedList = JSON.parse(fs.readFileSync(seedFile, "utf-8"));
+        const match = seedList.find(b => b.bookId === bookid || b.isbn === bookid || b.title?.toLowerCase() === bookid.toLowerCase());
+        if (match) {
+          book = new BookModel({
+            ...match,
+            availableCopies: match.availableCopies ?? 1,
+            totalCopies: match.totalCopies ?? 1
+          });
+          await book.save();
+        }
+      }
+    }
+
+    if (!book) {
+      return res.status(404).json({ error: true, message: "Book record not found in inventory." });
     }
 
     if (book.availableCopies < 1) {
-      return res.status(400).json({ error: true, message: "No available copies to issue for this textbook" });
+      return res.status(400).json({ error: true, message: "No available copies to issue for this textbook." });
     }
 
-    // Resolve user ObjectId
+    // 2. Resolve or upsert user in MongoDB
     let user = null;
     if (mongoose.Types.ObjectId.isValid(userid)) {
       user = await UserModel.findById(userid);
     }
-    if (!user && req.userInfo.email) {
-      user = await UserModel.findOne({ email: req.userInfo.email.trim().toLowerCase() });
+    if (!user && userEmail) {
+      user = await UserModel.findOne({ email: userEmail });
     }
+    if (!user && userEmail) {
+      // Auto-create user record for authenticated session if not present in DB
+      user = new UserModel({
+        name: req.userInfo.name || userEmail.split("@")[0],
+        email: userEmail,
+        password: "hash_placeholder",
+        role: req.userInfo.role || "user",
+        stream: req.userInfo.stream || "Department of Information Technology"
+      });
+      await user.save();
+    }
+
     const realUserId = user ? user._id : (mongoose.Types.ObjectId.isValid(userid) ? userid : null);
     if (!realUserId) {
       return res.status(401).json({ error: true, message: "User session invalid. Please log in again." });
     }
 
-    // Check if user already has 4 books that are either issued, requested, or requested for return
+    // 3. Check limit of 4 active books (Requested, Issued, Requested Return)
     const currentCount = await BorrowModel.countDocuments({
       userId: realUserId,
       status: { $in: ["Requested", "Issued", "Requested Return"] }
@@ -356,7 +389,7 @@ booksController.reqIssueBook = async (req, res) => {
       return res.status(400).json({ error: true, message: "You cannot request or issue more than 4 books at a time." });
     }
 
-    // Check if this specific book is already requested/issued by the user
+    // 4. Check if this specific book is already requested/issued by this user
     const existingRequest = await BorrowModel.findOne({
       userId: realUserId,
       bookId: book._id,
@@ -364,7 +397,7 @@ booksController.reqIssueBook = async (req, res) => {
     });
 
     if (existingRequest) {
-      return res.status(400).json({ error: true, message: "You already have an active request or loan for this book." });
+      return res.status(400).json({ error: true, message: "You already have an active request or loan for this textbook." });
     }
 
     const today = new Date();

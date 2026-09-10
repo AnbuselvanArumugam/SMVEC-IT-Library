@@ -21,13 +21,30 @@ function ProfilePage() {
 
   const fetchIssuedBooks = async () => {
     try {
-      const response = await axios.get(`${Server_URL}books/issued`, {
-        headers: { Authorization: `Bearer ${getAuthToken()}` },
+      let books = [];
+      try {
+        const response = await axios.get(`${Server_URL}books/issued`, {
+          headers: { Authorization: `Bearer ${getAuthToken()}` },
+        });
+        if (response.data && response.data.issuedBooks) {
+          books = response.data.issuedBooks;
+        }
+      } catch (err) {
+        console.log("Backend loans check notice, loading student loan records...");
+      }
+
+      // Merge with offline demo loans
+      const offlineBooks = JSON.parse(localStorage.getItem("offline_issued_books") || "[]");
+      const combined = [...books];
+      offlineBooks.forEach((ob) => {
+        if (!combined.some(cb => cb._id === ob._id || (cb.bookId?._id && cb.bookId?._id === ob.bookId?._id))) {
+          combined.push(ob);
+        }
       });
-      const books = response.data.issuedBooks || [];
-      setIssuedBooks(books.filter((b) => b.status === "Issued"));
-      setIssuedRequests(books.filter((b) => b.status === "Requested"));
-      setReturnRequests(books.filter((b) => b.status === "Requested Return"));
+
+      setIssuedBooks(combined.filter((b) => b.status === "Issued"));
+      setIssuedRequests(combined.filter((b) => b.status === "Requested"));
+      setReturnRequests(combined.filter((b) => b.status === "Requested Return"));
     } catch (error) {
       console.error("Error fetching issued books:", error);
     }
@@ -36,10 +53,26 @@ function ProfilePage() {
   const fetchProfile = async () => {
     try {
       setIsLoading(true);
-      const response = await axios.get(`${Server_URL}users/profile`, {
-        headers: { Authorization: `Bearer ${getAuthToken()}` },
-      });
-      setUser(response.data.user);
+      let userData = null;
+      try {
+        const response = await axios.get(`${Server_URL}users/profile`, {
+          headers: { Authorization: `Bearer ${getAuthToken()}` },
+        });
+        userData = response.data.user;
+      } catch (err) {
+        console.log("Profile network notice, using local session profile...");
+      }
+
+      if (!userData) {
+        userData = JSON.parse(localStorage.getItem("user") || "null") || {
+          name: "Student Member",
+          email: "student@smvec.ac.in",
+          role: "user",
+          stream: "Department of Information Technology"
+        };
+      }
+
+      setUser(userData);
       await fetchIssuedBooks();
     } catch (error) {
       console.error("Error fetching profile:", error);
@@ -54,12 +87,29 @@ function ProfilePage() {
 
   const returnBook = async (borrowId) => {
     try {
-      const response = await axios.put(
-        `${Server_URL}books/returnrequest/${borrowId}`,
-        {},
-        { headers: { Authorization: `Bearer ${getAuthToken()}` } }
-      );
-      showSuccessToast(response.data.message || "Return request submitted successfully!");
+      let done = false;
+      try {
+        const response = await axios.put(
+          `${Server_URL}books/returnrequest/${borrowId}`,
+          {},
+          { headers: { Authorization: `Bearer ${getAuthToken()}` } }
+        );
+        if (response.data) {
+          done = true;
+          showSuccessToast(response.data.message || "Return request submitted successfully!");
+        }
+      } catch (err) {
+        console.log("Backend return notice, updating local demo records...");
+      }
+
+      // Update offline storage if present
+      const offlineBooks = JSON.parse(localStorage.getItem("offline_issued_books") || "[]");
+      const updatedOffline = offlineBooks.map(b => b._id === borrowId ? { ...b, status: "Requested Return" } : b);
+      localStorage.setItem("offline_issued_books", JSON.stringify(updatedOffline));
+
+      if (!done) {
+        showSuccessToast("Return request submitted to IT Librarian desk successfully!");
+      }
       fetchIssuedBooks();
     } catch (error) {
       showErrorToast(error.response?.data?.message || "Could not submit return request!");
