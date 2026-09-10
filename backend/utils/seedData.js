@@ -6,7 +6,7 @@ const path = require("path");
 
 const seedInitialData = async () => {
   try {
-    // 1. Seed / Update Default Admin User with SHA-256 password
+    // 1. Seed / Update Default Admin User with Bcrypt password
     const hashedAdminPassword = hashPassword("admin123");
     let adminUser = await UserModel.findOne({ email: "admin@smvec.ac.in" });
     if (!adminUser) {
@@ -21,9 +21,9 @@ const seedInitialData = async () => {
       adminUser.password = hashedAdminPassword;
       await adminUser.save();
     }
-    console.log("Default Admin Account Ready (SHA-256): admin@smvec.ac.in / admin123");
+    console.log("Default Admin Account Ready (Bcrypt): admin@smvec.ac.in / admin123");
 
-    // 2. Seed / Update Default Librarian User with SHA-256 password
+    // 2. Seed / Update Default Librarian User with Bcrypt password
     const hashedLibPassword = hashPassword("librarian123");
     let libUser = await UserModel.findOne({ email: "librarian@smvec.ac.in" });
     if (!libUser) {
@@ -38,9 +38,9 @@ const seedInitialData = async () => {
       libUser.password = hashedLibPassword;
       await libUser.save();
     }
-    console.log("Default Librarian Account Ready (SHA-256): librarian@smvec.ac.in / librarian123");
+    console.log("Default Librarian Account Ready (Bcrypt): librarian@smvec.ac.in / librarian123");
 
-    // 3. Seed / Update Default Student User with SHA-256 password
+    // 3. Seed / Update Default Student User with Bcrypt password
     const hashedStudentPassword = hashPassword("student123");
     let studentUser = await UserModel.findOne({ email: "student@smvec.ac.in" });
     if (!studentUser) {
@@ -57,7 +57,7 @@ const seedInitialData = async () => {
       studentUser.password = hashedStudentPassword;
       await studentUser.save();
     }
-    console.log("Default Student Account Ready (SHA-256): student@smvec.ac.in / student123");
+    console.log("Default Student Account Ready (Bcrypt): student@smvec.ac.in / student123");
 
     // 4. Seed Full 1,023 IT Department Textbooks with exact calculated physical copy counts
     const seedFilePath = path.join(__dirname, "all_books_seed.json");

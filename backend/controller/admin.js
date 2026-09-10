@@ -1,5 +1,5 @@
 const { UserModel } = require("../model/UserModel");
-const { hashPassword } = require("../utils/hash");
+const { hashPassword, verifyPassword } = require("../utils/hash");
 const jwt = require("jsonwebtoken");
 const JWT_SECRET = process.env.JWT_SECRET || "smvec_secret_key_2026";
 const ADMIN_KEY = process.env.ADMIN_KEY || "smvad2026";
@@ -97,8 +97,8 @@ adminController.login = async (req, res) => {
     if (user.role !== "admin" && user.role !== "librarian") {
       return res.status(403).json({ error: true, message: "Access denied. Admin & Librarian staff only. Students should log in via the Student Portal." });
     }
-    const hashedPassword = hashPassword(password);
-    if (user.password !== hashedPassword) {
+
+    if (!verifyPassword(password, user.password)) {
       return res.status(400).json({ error: true, message: "Incorrect password. Please check your credentials." });
     }
     const payload = {

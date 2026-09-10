@@ -20,7 +20,8 @@ const allowedOrigins = [
 app.use(express.json());
 app.use(cors({
   origin: function (origin, callback) {
-    const isLocal = !origin || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+    if (!origin) return callback(null, true);
+    const isLocal = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
     const isAllowed = 
       isLocal || 
       allowedOrigins.includes(origin) || 
@@ -30,7 +31,7 @@ app.use(cors({
     if (isAllowed) {
       callback(null, true);
     } else {
-      callback(new Error("Not allowed by CORS"));
+      callback(null, false);
     }
   },
   credentials: true,

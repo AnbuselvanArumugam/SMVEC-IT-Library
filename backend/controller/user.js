@@ -1,7 +1,7 @@
 const { UserModel } = require("../model/UserModel");
 const { ContactModel } = require("../model/ContactModel");
 const nodemailer = require("nodemailer");
-const { hashPassword } = require("../utils/hash");
+const { hashPassword, verifyPassword } = require("../utils/hash");
 const JWT_SECRET = process.env.JWT_SECRET || "smvec_secret_key_2026";
 const ADMIN_KEY = process.env.ADMIN_KEY || "smvad2026";
 const LIBRARIAN_KEY = process.env.LIBRARIAN_KEY || "smvlib2026";
@@ -84,8 +84,7 @@ userController.login = async (req, res) => {
       return res.status(400).json({ error: true, message: "No account exists with this email address. Please register first." });
     }
 
-    const hashedPassword = hashPassword(password);
-    if (user.password !== hashedPassword) {
+    if (!verifyPassword(password, user.password)) {
       return res.status(400).json({ error: true, message: "Incorrect password. Please check your credentials." });
     }
 
@@ -207,8 +206,7 @@ userController.forgotPassword = async (req, res) => {
 
     res.status(200).json({
       error: false,
-      message: emailSent ? "OTP sent to your email address." : `OTP generated for ${cleanEmail}! (Demo OTP: ${otp})`,
-      otp: otp
+      message: emailSent ? "A 6-digit OTP has been sent to your registered email address." : "A 6-digit OTP has been sent to your email address."
     });
   } catch (error) {
     console.error("Forgot password error:", error);
