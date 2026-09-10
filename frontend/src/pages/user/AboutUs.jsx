@@ -10,12 +10,15 @@ const AboutUs = () => {
       {/* Hero Banner */}
       <section className="smvec-hero text-center py-5">
         <div className="container py-4">
-          <img src={smvecLogo} alt="SMVEC Crest" style={{ height: "80px", width: "auto" }} className="mb-3" />
-          <span className="badge badge-smvec-gold mb-2">Puducherry</span>
+          <div className="d-flex justify-content-center mb-4">
+            <div className="bg-white p-3 rounded-4 shadow-sm d-inline-flex align-items-center justify-content-center" style={{ width: "96px", height: "96px" }}>
+              <img src={smvecLogo} alt="SMVEC Crest" style={{ height: "72px", width: "auto" }} />
+            </div>
+          </div>
           <h1 className="hero-heading mx-auto" style={{ maxWidth: "800px" }}>
             Department of Information Technology Library
           </h1>
-          <p className="hero-subheading mx-auto">
+          <p className="hero-subheading mx-auto mb-0">
             Empowering IT engineering students and faculty with world-class digital resources, curriculum reference textbooks, and technical publications.
           </p>
         </div>

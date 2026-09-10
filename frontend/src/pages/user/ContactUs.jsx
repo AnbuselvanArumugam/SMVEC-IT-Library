@@ -26,8 +26,14 @@ const ContactUs = () => {
       {/* Header */}
       <section className="smvec-hero text-center py-5">
         <div className="container py-3">
-          <img src={smvecLogo} alt="SMVEC Emblem" style={{ height: "70px" }} className="mb-3 filter-glow" />
-          <span className="badge badge-smvec-gold mb-2">Helpdesk &amp; Support</span>
+          <div className="d-flex justify-content-center mb-3">
+            <div className="bg-white p-3 rounded-4 shadow-sm d-inline-flex align-items-center justify-content-center" style={{ width: "90px", height: "90px" }}>
+              <img src={smvecLogo} alt="SMVEC Emblem" style={{ height: "66px", width: "auto" }} />
+            </div>
+          </div>
+          <div className="mb-2">
+            <span className="badge badge-smvec-gold">Helpdesk &amp; Support</span>
+          </div>
           <h1 className="hero-main-title mx-auto" style={{ maxWidth: "700px" }}>
             Contact IT Department Library Desk
           </h1>
