@@ -37,6 +37,61 @@ app.use(cors({
   credentials: true,
 }));
 
+const PORT = process.env.PORT || 5000;
+const uri = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/lms";
+
+let isConnected = false;
+let connectPromise = null;
+
+async function connectToDatabase() {
+  if (isConnected || mongoose.connection.readyState === 1) {
+    isConnected = true;
+    return;
+  }
+  if (connectPromise) {
+    return connectPromise;
+  }
+
+  connectPromise = (async () => {
+    try {
+      await mongoose.connect(uri, { serverSelectionTimeoutMS: 2500 });
+      isConnected = true;
+      console.log("MongoDB Connected Successfully to local/remote URI");
+      await seedInitialData();
+    } catch (err) {
+      console.log("Standard MongoDB connection failed. Starting MongoMemoryServer fallback...");
+      try {
+        const { MongoMemoryServer } = require("mongodb-memory-server");
+        const mongoServer = await MongoMemoryServer.create();
+        const mongoUri = mongoServer.getUri();
+        await mongoose.connect(mongoUri);
+        isConnected = true;
+        console.log(`InMemory MongoDB Server Started & Connected at: ${mongoUri}`);
+        await seedInitialData();
+      } catch (fallbackErr) {
+        console.error("MongoDB Fallback Failed:", fallbackErr.message);
+      }
+    } finally {
+      connectPromise = null;
+    }
+  })();
+
+  return connectPromise;
+}
+
+// Request middleware to ensure database connection is ready before any route executes
+app.use(async (req, res, next) => {
+  try {
+    if (!isConnected && mongoose.connection.readyState !== 1) {
+      await connectToDatabase();
+    }
+    next();
+  } catch (err) {
+    console.error("DB connection error in middleware:", err);
+    next(err);
+  }
+});
+
 app.use("/users", users);
 app.use("/books", books);
 app.use("/admin", admin);
@@ -56,44 +111,6 @@ app.get("/", (req, res) => {
 
 app.get("/api", (req, res) => {
   res.send("SMVEC LMS API is running...");
-});
-
-const PORT = process.env.PORT || 5000;
-const uri = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/lms";
-
-let isConnected = false;
-async function connectToDatabase() {
-  if (isConnected || mongoose.connection.readyState === 1) {
-    isConnected = true;
-    return;
-  }
-  try {
-    await mongoose.connect(uri, { serverSelectionTimeoutMS: 3000 });
-    isConnected = true;
-    console.log("MongoDB Connected Successfully to local/remote URI");
-    await seedInitialData();
-  } catch (err) {
-    console.log("Standard MongoDB connection failed. Starting MongoMemoryServer fallback...");
-    try {
-      const { MongoMemoryServer } = require("mongodb-memory-server");
-      const mongoServer = await MongoMemoryServer.create();
-      const mongoUri = mongoServer.getUri();
-      await mongoose.connect(mongoUri);
-      isConnected = true;
-      console.log(`InMemory MongoDB Server Started & Connected at: ${mongoUri}`);
-      await seedInitialData();
-    } catch (fallbackErr) {
-      console.error("MongoDB Fallback Failed:", fallbackErr.message);
-    }
-  }
-}
-
-// Request middleware to ensure database connection is ready
-app.use(async (req, res, next) => {
-  if (!isConnected && mongoose.connection.readyState !== 1) {
-    await connectToDatabase();
-  }
-  next();
 });
 
 if (process.env.NODE_ENV !== "test") {

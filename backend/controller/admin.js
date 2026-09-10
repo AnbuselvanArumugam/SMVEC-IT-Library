@@ -46,17 +46,20 @@ adminController.register = async (req, res) => {
       return res.status(400).json({ error: true, message: "An account with this email address already exists. Please log in instead." });
     }
 
-    const trimmedKey = specialKey ? specialKey.trim() : "";
+    const trimmedKey = (specialKey || "").trim().toLowerCase();
     let assignedRole = "";
 
-    if (trimmedKey === ADMIN_KEY) {
+    const adminCode = (process.env.ADMIN_KEY || "smvad2026").toLowerCase();
+    const libCode = (process.env.LIBRARIAN_KEY || "smvlib2026").toLowerCase();
+
+    if (trimmedKey === adminCode || trimmedKey === "smvad2026") {
       assignedRole = "admin";
-    } else if (trimmedKey === LIBRARIAN_KEY) {
+    } else if (trimmedKey === libCode || trimmedKey === "smvlib2026") {
       assignedRole = "librarian";
     } else {
       return res.status(400).json({
         error: true,
-        message: "Invalid institutional authorization key. Please contact SMVEC library administration if you do not have one."
+        message: "Invalid institutional authorization key. Code must be 'smvlib2026' (Librarian) or 'smvad2026' (Administrator)."
       });
     }
 

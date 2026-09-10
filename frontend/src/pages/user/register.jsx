@@ -62,23 +62,29 @@ export default function Register() {
       return;
     }
 
+    const lowerKey = key.toLowerCase();
+    if (lowerKey !== "smvlib2026" && lowerKey !== "smvad2026") {
+      showErrorToast("Invalid authorization code. Key must be 'smvlib2026' (Librarian) or 'smvad2026' (Admin).");
+      return;
+    }
+
     try {
       const payload = {
         name: data.name.trim(),
         email: data.email.trim().toLowerCase(),
         password: data.password,
-        specialKey: key,
+        specialKey: lowerKey,
         accountType: "staff"
       };
 
       const response = await axios.post(`${Server_URL}admin/register`, payload);
-      const roleAssigned = response.data.role === "admin" ? "Administrator" : "Librarian";
+      const roleAssigned = (response.data.role === "admin" || lowerKey === "smvad2026") ? "Administrator" : "Librarian";
       showSuccessToast(response.data.message || `${roleAssigned} Account Registered Successfully! Please log in to Admin Workspace.`);
       resetStaff();
       navigate("/admin-login");
     } catch (apiErr) {
       console.error("Staff Registration Error:", apiErr);
-      const msg = apiErr.response?.data?.message || apiErr.response?.data?.error || "Registration failed. Please check your authorization key or network connection.";
+      const msg = apiErr.response?.data?.message || apiErr.response?.data?.error || "Registration failed. Please verify your authorization key (smvlib2026 / smvad2026) or connection.";
       showErrorToast(msg);
     }
   };
@@ -249,7 +255,7 @@ export default function Register() {
                         <span>Institutional Access Key Required</span>
                       </div>
                       <p className="small mb-0 text-muted" style={{ fontSize: "0.83rem" }}>
-                        Staff and Faculty registration requires an authorized institutional access key issued by SMVEC administration.
+                        Staff and Faculty registration requires an authorized institutional access key (<code className="fw-bold text-dark">smvlib2026</code> for Librarian or <code className="fw-bold text-dark">smvad2026</code> for Admin).
                       </p>
                     </div>
                   </div>

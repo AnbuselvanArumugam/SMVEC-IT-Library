@@ -24,18 +24,21 @@ userController.userRegistration = async (req, res) => {
         }
 
         let assignedRole = "user";
-        const trimmedKey = specialKey ? specialKey.trim() : "";
+        const trimmedKey = (specialKey || "").trim().toLowerCase();
+
+        const adminCode = (process.env.ADMIN_KEY || "smvad2026").toLowerCase();
+        const libCode = (process.env.LIBRARIAN_KEY || "smvlib2026").toLowerCase();
 
         // Enforce special key validation for staff/faculty/admin/librarian
         if (accountType === "staff" || accountType === "faculty" || trimmedKey) {
-            if (trimmedKey === ADMIN_KEY) {
+            if (trimmedKey === adminCode || trimmedKey === "smvad2026") {
                 assignedRole = "admin";
-            } else if (trimmedKey === LIBRARIAN_KEY) {
+            } else if (trimmedKey === libCode || trimmedKey === "smvlib2026") {
                 assignedRole = "librarian";
             } else {
                 return res.status(400).json({ 
                     error: true, 
-                    message: "Invalid institutional authorization key. Please contact SMVEC library administration if you do not have one." 
+                    message: "Invalid institutional authorization key. Code must be 'smvlib2026' (Librarian) or 'smvad2026' (Administrator)." 
                 });
             }
         }
