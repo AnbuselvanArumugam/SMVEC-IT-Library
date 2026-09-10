@@ -40,49 +40,64 @@ app.use(cors({
 const PORT = process.env.PORT || 5000;
 const uri = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/lms";
 
-let isConnected = false;
-let connectPromise = null;
+let cached = global.__mongooseCache;
+if (!cached) {
+  cached = global.__mongooseCache = { conn: null, promise: null };
+}
 
 async function connectToDatabase() {
-  if (isConnected || mongoose.connection.readyState === 1) {
-    isConnected = true;
-    return;
-  }
-  if (connectPromise) {
-    return connectPromise;
+  if (cached.conn && mongoose.connection.readyState === 1) {
+    return cached.conn;
   }
 
-  connectPromise = (async () => {
-    try {
-      await mongoose.connect(uri, { serverSelectionTimeoutMS: 2500 });
-      isConnected = true;
-      console.log("MongoDB Connected Successfully to local/remote URI");
-      await seedInitialData();
-    } catch (err) {
-      console.log("Standard MongoDB connection failed. Starting MongoMemoryServer fallback...");
+  if (!cached.promise) {
+    const isVercel = Boolean(process.env.VERCEL);
+    const opts = {
+      serverSelectionTimeoutMS: isVercel ? 4000 : 2500,
+    };
+
+    cached.promise = (async () => {
       try {
-        const { MongoMemoryServer } = require("mongodb-memory-server");
-        const mongoServer = await MongoMemoryServer.create();
-        const mongoUri = mongoServer.getUri();
-        await mongoose.connect(mongoUri);
-        isConnected = true;
-        console.log(`InMemory MongoDB Server Started & Connected at: ${mongoUri}`);
-        await seedInitialData();
-      } catch (fallbackErr) {
-        console.error("MongoDB Fallback Failed:", fallbackErr.message);
-      }
-    } finally {
-      connectPromise = null;
-    }
-  })();
+        if (isVercel && (!process.env.MONGO_URI || process.env.MONGO_URI.includes("127.0.0.1") || process.env.MONGO_URI.includes("localhost"))) {
+          console.warn("⚠️ Warning: MONGO_URI is missing or points to localhost in Vercel environment. Configure MongoDB Atlas MONGO_URI in Vercel settings for cloud data persistence.");
+        }
 
-  return connectPromise;
+        const conn = await mongoose.connect(uri, opts);
+        console.log("✅ MongoDB Connected Successfully to:", uri.startsWith("mongodb+srv://") ? "MongoDB Atlas Cloud" : uri);
+        await seedInitialData();
+        return conn;
+      } catch (err) {
+        console.warn("Standard MongoDB connection failed:", err.message);
+        try {
+          const { MongoMemoryServer } = require("mongodb-memory-server");
+          const mongoServer = await MongoMemoryServer.create();
+          const mongoUri = mongoServer.getUri();
+          const conn = await mongoose.connect(mongoUri);
+          console.log(`InMemory MongoDB Server Started at: ${mongoUri}`);
+          await seedInitialData();
+          return conn;
+        } catch (fallbackErr) {
+          console.error("MongoDB Fallback Failed:", fallbackErr.message);
+          throw fallbackErr;
+        }
+      }
+    })();
+  }
+
+  try {
+    cached.conn = await cached.promise;
+  } catch (e) {
+    cached.promise = null;
+    throw e;
+  }
+
+  return cached.conn;
 }
 
 // Request middleware to ensure database connection is ready before any route executes
 app.use(async (req, res, next) => {
   try {
-    if (!isConnected && mongoose.connection.readyState !== 1) {
+    if (mongoose.connection.readyState !== 1) {
       await connectToDatabase();
     }
     next();
