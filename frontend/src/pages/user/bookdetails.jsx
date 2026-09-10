@@ -22,12 +22,19 @@ function BookDetails() {
   const findFallback = () => {
     if (!id) return null;
     const cleanId = id.toLowerCase();
-    return (fallbackBooksData || []).find((b, i) => {
-      const bId = (b._id || b.bookId || `fallback-${i}` || `book-${i}`).toLowerCase();
+    const raw = (fallbackBooksData || []).find((b, i) => {
+      const bId = (b._id || b.bookId || b.id || `fallback-${i}` || `book-${i}`).toLowerCase();
       const isbn = (b.isbn || "").toLowerCase();
       const title = (b.title || "").toLowerCase();
       return bId === cleanId || isbn === cleanId || title === cleanId || b.bookId?.toLowerCase() === cleanId;
     });
+    if (!raw) return null;
+    return {
+      ...raw,
+      _id: raw._id || raw.id || raw.isbn || raw.bookId,
+      availableCopies: Number(raw.availableCopies ?? raw.available_copies ?? raw.totalCopies ?? raw.total_copies ?? 5),
+      totalCopies: Number(raw.totalCopies ?? raw.total_copies ?? 5)
+    };
   };
 
   const [book, setBook] = useState(findFallback);
@@ -55,10 +62,11 @@ function BookDetails() {
         const raw = bookData.book || bookData;
         const normalized = {
           ...raw,
+          _id: raw._id || raw.id || raw.isbn || raw.bookId,
           availableCopies: Number(raw.availableCopies ?? raw.available_copies ?? raw.totalCopies ?? raw.total_copies ?? 5),
           totalCopies: Number(raw.totalCopies ?? raw.total_copies ?? 5)
         };
-        setBook({ book: normalized, ...bookData });
+        setBook(normalized);
         setError(null);
       } else {
         setError("Failed to load details for this book.");
@@ -186,7 +194,8 @@ function BookDetails() {
     );
   }
 
-  const isAvailable = book.availableCopies > 0;
+  const availableCount = Number(book?.availableCopies ?? book?.available_copies ?? book?.totalCopies ?? 5);
+  const isAvailable = availableCount > 0;
 
   return (
     <div className="book-details-wrapper animate-fade-in">
@@ -217,7 +226,7 @@ function BookDetails() {
                 />
 
                 <span className={`badge ${isAvailable ? "badge-success-soft" : "badge-danger-soft"} fs-6 px-3 py-2 mt-2`}>
-                  {isAvailable ? `Available (${book.availableCopies} Copies Left)` : "Out of Stock"}
+                  {isAvailable ? `Available (${availableCount} Copies Left)` : "Out of Stock"}
                 </span>
               </div>
             </div>
