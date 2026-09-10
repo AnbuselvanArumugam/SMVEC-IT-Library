@@ -13,13 +13,21 @@ import fallbackBooksData from "../../assets/all_books.json";
 import "./bookdetails.css";
 
 function BookDetails() {
-  const { id } = useParams();
+  const params = useParams();
+  // Handle wildcard or encoded ID (e.g. ITPOECSD/01 or ITPOECSD%2F01)
+  const rawId = params["*"] ? `${params.id}/${params["*"]}` : params.id;
+  const id = rawId ? decodeURIComponent(rawId).trim() : "";
   const navigate = useNavigate();
 
   const findFallback = () => {
-    return (fallbackBooksData || []).find(
-      (b, i) => b._id === id || b.bookId === id || `fallback-${i}` === id || `book-${i}` === id
-    );
+    if (!id) return null;
+    const cleanId = id.toLowerCase();
+    return (fallbackBooksData || []).find((b, i) => {
+      const bId = (b._id || b.bookId || `fallback-${i}` || `book-${i}`).toLowerCase();
+      const isbn = (b.isbn || "").toLowerCase();
+      const title = (b.title || "").toLowerCase();
+      return bId === cleanId || isbn === cleanId || title === cleanId || b.bookId?.toLowerCase() === cleanId;
+    });
   };
 
   const [book, setBook] = useState(findFallback);
@@ -29,10 +37,25 @@ function BookDetails() {
 
   const fetchBookDetails = async () => {
     try {
-      const response = await axios.get(`${Server_URL}books/${id}`);
-      if (response.data) {
-        setBook(response.data);
+      let bookData = null;
+      try {
+        const response = await axios.get(`${Server_URL}books/${encodeURIComponent(id)}`);
+        if (response.data && !response.data.error) {
+          bookData = response.data;
+        }
+      } catch (err) {
+        console.log("Book details API notice, using local dataset fallback...");
+      }
+
+      if (!bookData) {
+        bookData = findFallback();
+      }
+
+      if (bookData) {
+        setBook(bookData);
         setError(null);
+      } else {
+        setError("Failed to load details for this book.");
       }
     } catch (err) {
       console.error("Error fetching book, checking fallback:", err);

@@ -51,6 +51,7 @@ function App() {
       <Route path="/" element={<Userlayout/>}>
         <Route index element={<Home/>}/>
         <Route path='/books' element={<Books/>}/>
+        <Route path='/bookdetails/:id/*' element={<BookDetails/>}/>
         <Route path='/bookdetails/:id' element={<BookDetails/>}/>
         <Route path='/category' element={<AllCategories/>}/>
         <Route path="/register" element={<Register/>}/>

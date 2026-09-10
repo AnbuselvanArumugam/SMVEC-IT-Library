@@ -125,7 +125,7 @@ const Books = () => {
   };
 
   const goToDetails = (bookid) => {
-    navigate(`/bookdetails/${bookid}`);
+    navigate(`/bookdetails/${encodeURIComponent(bookid || "")}`);
   };
 
   useEffect(() => {

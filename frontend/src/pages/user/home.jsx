@@ -308,7 +308,7 @@ export default function Home() {
                         : "Issued"
                       }
                     </span>
-                    <Link to={`/bookdetails/${book._id}`} className="btn btn-sm btn-smvec-outline py-1 px-2.5 small">
+                    <Link to={`/bookdetails/${encodeURIComponent(book._id || book.bookId || "")}`} className="btn btn-sm btn-smvec-outline py-1 px-2.5 small">
                       Details
                     </Link>
                   </div>

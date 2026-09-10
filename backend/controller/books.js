@@ -192,21 +192,45 @@ booksController.getLatestBooks = async (req, res) => {
 
 booksController.getParticularBook = async (req, res) => {
   try {
-    const id = req.params.id;
+    const rawId = req.params.id;
+    const id = decodeURIComponent(rawId).trim();
     const mongoose = require("mongoose");
     let book = null;
     if (mongoose.Types.ObjectId.isValid(id)) {
       book = await BookModel.findById(id).populate("addedBy", "name email role");
     }
     if (!book) {
-      book = await BookModel.findOne({ $or: [{ bookId: id }, { isbn: id }] }).populate("addedBy", "name email role");
+      book = await BookModel.findOne({
+        $or: [
+          { bookId: id },
+          { isbn: id },
+          { title: new RegExp(`^${id}$`, "i") }
+        ]
+      }).populate("addedBy", "name email role");
+    }
+    if (!book) {
+      const fs = require("fs");
+      const path = require("path");
+      const seedFile = path.join(__dirname, "../utils/all_books_seed.json");
+      if (fs.existsSync(seedFile)) {
+        const seedList = JSON.parse(fs.readFileSync(seedFile, "utf-8"));
+        const match = seedList.find(b => 
+          b.bookId === id || 
+          b.isbn === id || 
+          b.title?.toLowerCase() === id.toLowerCase() ||
+          b.bookId?.toLowerCase() === id.toLowerCase()
+        );
+        if (match) {
+          book = { ...match, _id: match.bookId };
+        }
+      }
     }
     if (!book) {
       return res.status(404).json({ error: true, message: "Book not found" });
     }
     res.status(200).json(book);
   } catch (error) {
-    res.status(500).json({ error: true, message: "Internal server error", error: error.message });
+    res.status(500).json({ error: true, message: "Internal server error", details: error.message });
   }
 };
 
