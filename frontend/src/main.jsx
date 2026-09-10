@@ -7,8 +7,8 @@ import App from './App.jsx'
 import ErrorBoundary from './components/ErrorBoundary'
 import axios from 'axios';
 
-// Ensure all network requests fail gracefully after 5 seconds instead of hanging the UI
-axios.defaults.timeout = 5000;
+// Allow sufficient time for serverless cold-starts and cloud database requests (30s)
+axios.defaults.timeout = 30000;
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

@@ -36,8 +36,10 @@ app.use(cors({
   credentials: true,
 }));
 
-// Run startup database seed check
-seedInitialData().catch(err => console.log("Supabase startup check notice:", err.message));
+// Run startup database seed check asynchronously without blocking
+if (process.env.NODE_ENV !== "test" && !process.env.VERCEL) {
+  seedInitialData().catch(err => console.log("Supabase startup check notice:", err.message));
+}
 
 // Route mounting
 app.use("/users", users);
