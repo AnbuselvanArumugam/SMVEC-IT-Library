@@ -10,7 +10,7 @@ router.post("/register",userController.userRegistration);
 
 router.post("/login",userController.login)
 
-router.get("/profile",userAuth,checkRole("user"),userController.profile);
+router.get("/profile", userAuth, checkRole(["user", "admin", "librarian"]), userController.profile);
 
 router.post("/contact",userController.addContact)
 

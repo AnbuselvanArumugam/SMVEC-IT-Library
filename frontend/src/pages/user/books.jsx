@@ -205,7 +205,14 @@ const Books = () => {
     setSelectedPublication("All");
     setSelectedOrigin("All");
     setFilteredBooks(books);
+    setCurrentPage(1);
   };
+
+  // Pagination calculation
+  const totalPages = Math.ceil(filteredBooks.length / booksPerPage) || 1;
+  const indexOfLastBook = currentPage * booksPerPage;
+  const indexOfFirstBook = indexOfLastBook - booksPerPage;
+  const currentBooks = filteredBooks.slice(indexOfFirstBook, indexOfLastBook);
 
   if (isLoading && books.length === 0) return <Preloader />;
 

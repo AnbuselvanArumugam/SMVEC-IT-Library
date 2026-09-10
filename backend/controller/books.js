@@ -404,7 +404,7 @@ booksController.getIssuedBooks = async (req, res) => {
 
     if (!issuedBooks || issuedBooks.length === 0) {
       return res.status(200).json({
-        error: true,
+        error: false,
         message: "No issued books found.",
         issuedBooks: []
       });

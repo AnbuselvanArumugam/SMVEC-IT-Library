@@ -1,183 +1,126 @@
-# 📚 Library Management System (MERN Stack)
+# 📚 SMVEC IT Department Digital Library Management System
 
-![MERN Stack](https://img.shields.io/badge/MERN-Full%20Stack-blue)
-[![Live Demo](https://img.shields.io/badge/Live-Demo-brightgreen)](https://library-management-app-karan.vercel.app/)
+![SMVEC IT Library](https://img.shields.io/badge/SMVEC-IT%20Department-35429A?style=for-the-badge)
+![MERN Stack](https://img.shields.io/badge/MERN-Full%20Stack-DBA328?style=for-the-badge)
+[![Official Portal](https://img.shields.io/badge/Official%20Portal-Live%20Demo-success?style=for-the-badge)](https://smvec-it-library-theta.vercel.app/)
 
-A complete Library Management System built with MongoDB, Express.js, React.js, and Node.js. Features role-based access control with three user types (Admin, Librarian, Student), book management with Cloudinary image uploads, issue/return tracking, and automated fine calculations.
+A comprehensive, production-grade Library Management System designed and built for the **Department of Information Technology** at **Sri Manakula Vinayagar Engineering College (SMVEC)** (Autonomous Institution).
 
-## 🌐 Live Demo
-Check out the live demo of the project:https://library-management-app-karan.vercel.app/
+---
 
-**Test Credentials:**
-- Admin: admin@example.com / admin123
-- Librarian: librarian@example.com / lib123
-- Student: student@example.com / student123
+## 🌐 Official Portal
 
-## ✨ Key Features
+- **Live URL**: [https://smvec-it-library-theta.vercel.app/](https://smvec-it-library-theta.vercel.app/)
 
-### 👨‍🎓 Student Features
-- ✅ User registration & login with JWT authentication
-- 🔍 Browse and search available books with images
-- 📥 Request book issuance
-- 📤 Submit return requests
-- ⏳ View due dates and pending fines
-- 📊 Personal dashboard with borrowing history
+### 🔑 Default Access Accounts
+- **Administrator**: `admin@smvec.ac.in` / `admin123`
+- **IT Department Librarian**: `librarian@smvec.ac.in` / `librarian123`
+- **Student Account**: `student@smvec.ac.in` / `student123`
 
-### 📚 Librarian Features
-- ✔️ Approve/reject book issue requests
-- ✔️ Manage return requests
-- ➕ Add/Edit/Remove books with image uploads (Cloudinary)
-- 👀 View all issued books
-- 📊 Dashboard for Real-time Activity & Analytics
+---
 
-### 👨‍💼 Admin Features
-- 👥 Manage all user accounts
-- 🛡️ Assign librarian privileges
-- 📊 System analytics dashboard
+## ✨ Key Features & Capabilities
 
+### 👨‍🎓 Student Portal
+- **Catalog Exploration**: Real-time search and multi-criteria filtering across 1,023 department textbooks (by Subject Category, Rack Location, Publisher, and Local/Foreign Edition).
+- **Issue Requests**: Submit lending requests directly to the IT Librarian desk (policy limit: maximum 4 volumes).
+- **Return Requests**: Submit return requests with automated overdue fine calculation.
+- **Personal Dashboard**: Track active loans, due dates, issue dates, and pending verification requests.
 
+### 📚 Librarian Workspace
+- **Issue Requests Queue**: Review and approve pending student book issue requests with automatic inventory stock updates.
+- **Return Verification Desk**: Verify returned physical textbooks, review overdue fines, and increment available shelf stock.
+- **Master Loans Register**: Real-time table of all active student book loans across the department.
 
-## 🛠️ Technology Stack
+### 🛡️ System Administration
+- **Analytics Dashboard**: Visual charts for subject category distribution, inventory health, and active student membership metrics.
+- **Master Inventory Management**: Add, update, and manage textbook records, ISBNs, and physical copy counts.
+- **User Management**: Manage registered students and provision authorized department librarians.
+- **Secure Key Verification**: Institutional authorization key protection for staff registration without client-side credential exposure.
 
-### **Frontend**
-![React](https://img.shields.io/badge/React-18.2-%2361DAFB?logo=react)
-![React Router](https://img.shields.io/badge/React_Router-v6.4-CA4245?logo=reactrouter)
-![Bootstrap](https://img.shields.io/badge/Bootstrap-5.2-%237952B3?logo=bootstrap)
-![Axios](https://img.shields.io/badge/Axios-1.3-%23631d76?logo=axios)
-![Cloudinary](https://img.shields.io/badge/Cloudinary-1.32-%80B5FF?logo=cloudinary)
-![React Toastify](https://img.shields.io/badge/Toastify-9.1-%23E57470?logo=react)
+---
 
-- **Core**: React.js (v18.2) with Functional Components & Hooks
-- **Routing**: React Router v6
-- **UI Framework**: React Bootstrap v5.2 + Custom CSS
-- **HTTP Client**: Axios for API communication
-- **Image Management**: Cloudinary React SDK
+## 🛠️ Technology Architecture
+
+### Frontend
+- **Framework**: React.js with Vite
+- **Routing**: React Router DOM (v7)
+- **Styling**: Bootstrap 5 + Custom SMVEC Navy & Gold Design System
+- **Icons**: Lucide React
+- **Data Visualization**: Chart.js & React-Chartjs-2
 - **Notifications**: React Toastify
-- **Icons**: React Icons library
-- **Form Handling**: React Hook Form
-- **State Management**: Context API
+- **HTTP Client**: Axios
 
-### **Backend**
-![Node.js](https://img.shields.io/badge/Node.js-18.x-%23339933?logo=nodedotjs)
-![Express](https://img.shields.io/badge/Express-4.18-%23000000?logo=express)
-![MongoDB](https://img.shields.io/badge/MongoDB-6.0-%2347A248?logo=mongodb)
-![JWT](https://img.shields.io/badge/JWT-Auth-%23000000?logo=jsonwebtokens)
-![Nodemailer](https://img.shields.io/badge/Nodemailer-6.9-%23F7DF1E?logo=nodemailer)
+### Backend
+- **Runtime**: Node.js
+- **Server Framework**: Express.js
+- **Database**: MongoDB with Mongoose ODM (with automated in-memory fallback for local development)
+- **Authentication**: JSON Web Tokens (JWT) + SHA-256 password hashing
+- **File Uploads**: Multer + Cloudinary SDK
+- **Email Notifications**: Nodemailer for OTP password recovery
 
-- **Runtime**: Node.js v18.x
-- **Framework**: Express.js v4.18
-- **Database**: MongoDB Atlas (Cloud) with Mongoose ODM
-- **Authentication**: JWT with Bcrypt password hashing
-- **Email Service**: Nodemailer for OTP/password reset
-- **File Uploads**: Multer + Cloudinary Node SDK
+---
 
-### **Development & Testing**
-![Thunder Client](https://img.shields.io/badge/Thunder_Client-1.12-%237A1FA2?logo=thunderclient)
-![Hopscotch](https://img.shields.io/badge/Hopscotch-Docs-%2334A853?logo=hopscotch)
+## 🚀 Getting Started Locally
 
-- **API Testing**: Thunder Client (VS Code extension)
-- **API Documentation**: Hopscotch
-- **Version Control**: Git + GitHub
+### Prerequisites
+- Node.js (v18 or higher)
+- npm or yarn
+- MongoDB (optional - automatically starts in-memory if local instance is not detected)
 
-### **Deployment**
-![Render](https://img.shields.io/badge/Backend-Hosted_on_Render-%2300BFFF?logo=render)
-![Vercel](https://img.shields.io/badge/Frontend-Hosted_on_Vercel-%23000000?logo=vercel)
-![MongoDB Atlas](https://img.shields.io/badge/Database-MongoDB_Atlas-%2347A248?logo=mongodb)
+---
 
-- **Frontend**: Vercel (Edge Network)
-- **Backend**: Render (Node.js Environment)
-- **Database**: MongoDB Atlas (Cloud)
-- **Media Storage**: Cloudinary CDN
-
-## 🛠️ Installation
-
-### 1. Clone the repository
-
-Clone the project repository to your local machine using the following command:
-
+### 1. Clone the Repository
 ```bash
-git clone https://github.com/KaranMehta1806/Library-Management.git
+git clone https://github.com/anbu2006/SMVEC-IT-Library.git
+cd SMVEC-IT-Library
 ```
 
-### 2. Install Dependencies
-Navigate to the frontend and backend directories, and install dependencies:
+---
 
-#### Backend (API)
-
-##### 1. Navigate to the api directory:
+### 2. Backend Setup
 ```bash
 cd backend
-```
-
-##### 2. Install backend dependencies:
-```bash
 npm install
 ```
-#### Frontend (Client)
 
-##### 1. Navigate to the client directory:
-```bash
-cd frontend
+Create a `.env` file in the `backend/` directory (see [`.env.example`](file:///C:/Users/anbus/OneDrive/Desktop/SMVEC-IT-Library/backend/.env.example)):
+```env
+PORT=5000
+MONGO_URI=mongodb://127.0.0.1:27017/lms
+JWT_SECRET=smvec_secret_key_2026
+ADMIN_KEY=smvad2026
+LIBRARIAN_KEY=smvlib2026
+FRONTEND_URL=http://localhost:5173
 ```
-##### 2. Install frontend dependencies:
+
+Start the backend server:
 ```bash
+npm start
+```
+*The server will run on `http://localhost:5000/` and automatically seed the department accounts and textbook catalog.*
+
+---
+
+### 3. Frontend Setup
+```bash
+cd ../frontend
 npm install
 ```
----
 
-### 3. Set Up Environment Variables
-Create a .env file in api and add the following environment variables:
-
-####  BACKEND .env file
-```bash
-EMAIL_USER=your_email_address
-EMAIL_PASS=your_email_password
-EMAIL_SERVICE=your_email_service
-MONGO_URI=your_mongodb_connection_string
-JWT_SECRET=your_jwt_secret_key
-CLOUD_NAME=your_cloud_name
-CLOUD_API_KEY=your_cloud_api_key
-CLOUD_API_SECRET=your_cloud_api_secret
-
+Create a `.env` file in the `frontend/` directory (see [`frontend/.env.example`](file:///C:/Users/anbus/OneDrive/Desktop/SMVEC-IT-Library/frontend/.env.example)):
+```env
+VITE_BACKEND_URL=http://localhost:5000/
 ```
 
-#### FRONTEND .env file
-```bash
-VITE_BACKEND_URL=https://your-backend-url.onrender.com
-
-```
----
-
-### 4. Start the Development Server
-Once the dependencies are installed and the .env file is set up, you can start the development server with the following command:
-
-#### Backend
-Start the backend server by navigating to the backend directory and running the following command:
-
-```bash
-nodemon index.js
-```
-#### Frontend
-Start the frontend server by navigating to the frontend directory and running the following command:
-
+Start the development server:
 ```bash
 npm run dev
 ```
+Open `http://localhost:5173/` in your browser.
+
 ---
 
+## 📖 License
 
-## 📞 Contact
-Feel free to connect with me through the following platforms:
-
-[![LinkedIn](https://img.shields.io/badge/Karan_Mehta_-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/mehtakaran18)
-[![GitHub](https://img.shields.io/badge/Karan_Mehta_-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/KaranMehta1806)
-[![Email](https://img.shields.io/badge/mehtakaran8872@gmail.com-D14836?style=for-the-badge&logo=gmail&logoColor=white)](mailto:mehtakaran8872@gmail.com)
-
-
-
-
-
-
-
-
-
+This project is developed for the **Department of Information Technology**, Sri Manakula Vinayagar Engineering College.

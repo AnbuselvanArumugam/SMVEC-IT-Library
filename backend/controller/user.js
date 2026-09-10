@@ -3,6 +3,8 @@ const { ContactModel } = require("../model/ContactModel");
 const nodemailer = require("nodemailer");
 const { hashPassword } = require("../utils/hash");
 const JWT_SECRET = process.env.JWT_SECRET || "smvec_secret_key_2026";
+const ADMIN_KEY = process.env.ADMIN_KEY || "smvad2026";
+const LIBRARIAN_KEY = process.env.LIBRARIAN_KEY || "smvlib2026";
 const jwt = require("jsonwebtoken");
 const { OtpModel } = require("../model/OtpModel");
 const userController = {};
@@ -26,14 +28,14 @@ userController.userRegistration = async (req, res) => {
 
         // Enforce special key validation for staff/faculty/admin/librarian
         if (accountType === "staff" || accountType === "faculty" || trimmedKey) {
-            if (trimmedKey === "smvad2026") {
+            if (trimmedKey === ADMIN_KEY) {
                 assignedRole = "admin";
-            } else if (trimmedKey === "smvlib2026") {
+            } else if (trimmedKey === LIBRARIAN_KEY) {
                 assignedRole = "librarian";
             } else {
                 return res.status(400).json({ 
                     error: true, 
-                    message: "Invalid special authorization key! Enter 'smvlib2026' for Librarian or 'smvad2026' for Admin." 
+                    message: "Invalid institutional authorization key. Please contact SMVEC library administration if you do not have one." 
                 });
             }
         }

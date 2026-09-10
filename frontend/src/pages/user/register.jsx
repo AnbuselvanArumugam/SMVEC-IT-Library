@@ -16,9 +16,6 @@ export default function Register() {
   const isStaffInitial = queryParams.get("type") === "staff" || queryParams.get("tab") === "staff" || location.pathname.includes("admin-register");
   const [activeTab, setActiveTab] = useState(isStaffInitial ? "staff" : "student");
   
-  // Real-time key detection state for staff tab
-  const [typedKey, setTypedKey] = useState("");
-
   const {
     register: registerStudent,
     handleSubmit: handleStudentSubmit,
@@ -30,15 +27,8 @@ export default function Register() {
     register: registerStaff,
     handleSubmit: handleStaffSubmit,
     reset: resetStaff,
-    watch: watchStaff,
     formState: { errors: staffErrors, isSubmitting: isStaffSubmitting }
   } = useForm();
-
-  // Watch special key input for live feedback
-  const watchSpecialKey = watchStaff("specialKey", "");
-  useEffect(() => {
-    setTypedKey(watchSpecialKey || "");
-  }, [watchSpecialKey]);
 
   // Student registration handler
   const onStudentSubmit = async (data) => {
@@ -58,16 +48,11 @@ export default function Register() {
     }
   };
 
-  // Staff / Faculty registration handler (enforces specialKey)
+  // Staff / Faculty registration handler (submits specialKey to backend)
   const onStaffSubmit = async (data) => {
     const key = (data.specialKey || "").trim();
     if (!key) {
       showErrorToast("Special institutional key is required for Staff/Faculty registration!");
-      return;
-    }
-
-    if (key !== "smvlib2026" && key !== "smvad2026") {
-      showErrorToast("Invalid special key! Enter 'smvlib2026' for Librarian or 'smvad2026' for Admin.");
       return;
     }
 
@@ -82,20 +67,14 @@ export default function Register() {
 
       const response = await axios.post(`${Server_URL}admin/register`, payload);
       const roleAssigned = response.data.role === "admin" ? "Administrator" : "Librarian";
-      showSuccessToast(`${roleAssigned} Account Registered Successfully! Please log in to Admin Workspace.`);
+      showSuccessToast(response.data.message || `${roleAssigned} Account Registered Successfully! Please log in to Admin Workspace.`);
       resetStaff();
       navigate("/admin-login");
     } catch (error) {
       console.error("Staff Registration Error:", error);
-      showErrorToast(error.response?.data?.message || "Staff registration failed! Please check your credentials.");
+      showErrorToast(error.response?.data?.message || "Staff registration failed! Please verify your credentials and authorization key.");
     }
   };
-
-  const detectedRole = typedKey.trim() === "smvad2026" 
-    ? "admin" 
-    : typedKey.trim() === "smvlib2026" 
-    ? "librarian" 
-    : null;
 
   return (
     <div className="py-5" style={{ backgroundColor: "#f8fafc", minHeight: "calc(100vh - 120px)" }}>
@@ -263,7 +242,7 @@ export default function Register() {
                         <span>Institutional Access Key Required</span>
                       </div>
                       <p className="small mb-0 text-muted" style={{ fontSize: "0.83rem" }}>
-                        Staff registration requires an authorized institutional key. Entering <code>smvlib2026</code> provisions <strong>Librarian</strong> privileges, while <code>smvad2026</code> provisions <strong>Administrator</strong> privileges.
+                        Staff and Faculty registration requires an authorized institutional access key issued by SMVEC administration.
                       </p>
                     </div>
                   </div>
@@ -325,17 +304,16 @@ export default function Register() {
                   {/* Special Authorization Key Input */}
                   <div className="col-12">
                     <label className="form-label small fw-bold text-slate-700 d-flex align-items-center justify-content-between">
-                      <span>Special Authorization Key</span>
+                      <span>Institutional Authorization Key</span>
                       <span className="text-muted fw-normal" style={{ fontSize: "0.78rem" }}>Case-sensitive key</span>
                     </label>
                     <div className="position-relative">
                       <KeyRound size={18} className="position-absolute top-50 start-0 translate-middle-y ms-3 text-warning" />
                       <input
-                        type="text"
-                        placeholder="Enter key ('smvlib2026' or 'smvad2026')"
+                        type="password"
+                        placeholder="Enter institutional authorization key"
                         {...registerStaff("specialKey", { 
-                          required: "Special authorization key is required for staff registration",
-                          validate: (val) => (val === "smvlib2026" || val === "smvad2026") || "Invalid key! Must be 'smvlib2026' (Librarian) or 'smvad2026' (Admin)"
+                          required: "Institutional authorization key is required for staff registration"
                         })}
                         className="smvec-input ps-5 fw-bold"
                         style={{ letterSpacing: "1px" }}
@@ -345,35 +323,16 @@ export default function Register() {
                     {staffErrors.specialKey && (
                       <span className="text-danger small mt-1 d-block">{staffErrors.specialKey.message}</span>
                     )}
-
-                    {/* Dynamic Real-Time Role Detection Pill */}
-                    {detectedRole === "librarian" && (
-                      <div className="mt-2 p-2 px-3 rounded-2 bg-success-subtle text-success border border-success d-flex align-items-center gap-2 small fw-semibold">
-                        <ShieldCheck size={16} />
-                        <span>✓ Verified: Librarian Role Detected (Issue &amp; Return Desk Access)</span>
-                      </div>
-                    )}
-                    {detectedRole === "admin" && (
-                      <div className="mt-2 p-2 px-3 rounded-2 bg-primary-subtle text-primary border border-primary d-flex align-items-center gap-2 small fw-semibold">
-                        <ShieldCheck size={16} />
-                        <span>✓ Verified: Administrator Role Detected (Full LMS System &amp; Analytics Access)</span>
-                      </div>
-                    )}
-                    {typedKey.trim().length > 0 && !detectedRole && (
-                      <div className="mt-2 p-2 px-3 rounded-2 bg-danger-subtle text-danger border border-danger small">
-                        ✕ Unrecognized key. Valid keys: <code>smvlib2026</code> (Librarian) or <code>smvad2026</code> (Admin).
-                      </div>
-                    )}
                   </div>
 
                   <div className="col-12 mt-4">
                     <button 
                       type="submit" 
-                      disabled={isStaffSubmitting || !detectedRole}
+                      disabled={isStaffSubmitting}
                       className="btn btn-smvec-primary btn-lg w-100 justify-content-center py-2.5"
                       style={{ backgroundColor: "#35429A" }}
                     >
-                      <ShieldCheck size={18} /> {isStaffSubmitting ? "Verifying & Registering..." : `Register as ${detectedRole === "admin" ? "Administrator" : detectedRole === "librarian" ? "Librarian" : "Authorized Staff"}`}
+                      <ShieldCheck size={18} /> {isStaffSubmitting ? "Verifying & Registering..." : "Register Staff Account"}
                     </button>
                   </div>
                 </form>
