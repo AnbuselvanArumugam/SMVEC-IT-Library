@@ -41,6 +41,14 @@ if (process.env.NODE_ENV !== "test" && !process.env.VERCEL) {
   seedInitialData().catch(err => console.log("Supabase startup check notice:", err.message));
 }
 
+// Normalize req.url for Vercel Serverless Function rewrites
+app.use((req, res, next) => {
+  if (req.url.startsWith("/api/index.js")) {
+    req.url = req.url.replace(/^\/api\/index\.js/, "") || "/";
+  }
+  next();
+});
+
 // Route mounting
 app.use("/users", users);
 app.use("/books", books);
@@ -73,9 +81,26 @@ app.get("/api", (req, res) => {
   });
 });
 
+// Guaranteed JSON 404 handler (never returns HTML)
+app.use((req, res) => {
+  res.status(404).json({
+    error: true,
+    message: `API route not found: ${req.method} ${req.originalUrl || req.url}`
+  });
+});
+
+// Guaranteed JSON 500 error handler (never returns HTML)
+app.use((err, req, res, next) => {
+  console.error("Express Global Error:", err);
+  res.status(500).json({
+    error: true,
+    message: err.message || "Internal Server Error"
+  });
+});
+
 const PORT = process.env.PORT || 5000;
 
-if (process.env.NODE_ENV !== "test") {
+if (process.env.NODE_ENV !== "test" && !process.env.VERCEL) {
   app.listen(PORT, () => {
     console.log(`🚀 SMVEC Library Backend running on port ${PORT}`);
     console.log(`📊 Database Engine: Supabase Cloud PostgreSQL`);
