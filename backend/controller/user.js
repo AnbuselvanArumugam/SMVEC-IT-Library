@@ -51,7 +51,7 @@ userController.userRegistration = async (req, res) => {
 
         if (assignedRole === "user") {
             userData.stream = stream || "Information Technology";
-            userData.year = year || 1;
+            userData.year = Number(year) || 1;
         } else {
             userData.stream = stream || "Department of Information Technology (Staff)";
         }

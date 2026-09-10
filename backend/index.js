@@ -42,17 +42,33 @@ app.use("/admin", admin);
 app.use("/librarian", librarian);
 app.use("/home", home);
 
+// Dual-mount for reverse proxy / API routing
+app.use("/api/users", users);
+app.use("/api/books", books);
+app.use("/api/admin", admin);
+app.use("/api/librarian", librarian);
+app.use("/api/home", home);
+
 app.get("/", (req, res) => {
+  res.send("SMVEC LMS API is running...");
+});
+
+app.get("/api", (req, res) => {
   res.send("SMVEC LMS API is running...");
 });
 
 const PORT = process.env.PORT || 5000;
 const uri = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/lms";
 
-app.listen(PORT, async () => {
-  console.log(`SMVEC LMS Backend running on port ${PORT}`);
+let isConnected = false;
+async function connectToDatabase() {
+  if (isConnected || mongoose.connection.readyState === 1) {
+    isConnected = true;
+    return;
+  }
   try {
-    await mongoose.connect(uri, { serverSelectionTimeoutMS: 2000 });
+    await mongoose.connect(uri, { serverSelectionTimeoutMS: 3000 });
+    isConnected = true;
     console.log("MongoDB Connected Successfully to local/remote URI");
     await seedInitialData();
   } catch (err) {
@@ -62,10 +78,28 @@ app.listen(PORT, async () => {
       const mongoServer = await MongoMemoryServer.create();
       const mongoUri = mongoServer.getUri();
       await mongoose.connect(mongoUri);
+      isConnected = true;
       console.log(`InMemory MongoDB Server Started & Connected at: ${mongoUri}`);
       await seedInitialData();
     } catch (fallbackErr) {
       console.error("MongoDB Fallback Failed:", fallbackErr.message);
     }
   }
+}
+
+// Request middleware to ensure database connection is ready
+app.use(async (req, res, next) => {
+  if (!isConnected && mongoose.connection.readyState !== 1) {
+    await connectToDatabase();
+  }
+  next();
 });
+
+if (process.env.NODE_ENV !== "test") {
+  app.listen(PORT, async () => {
+    console.log(`SMVEC LMS Backend running on port ${PORT}`);
+    await connectToDatabase();
+  });
+}
+
+module.exports = app;
