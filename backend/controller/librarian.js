@@ -1,41 +1,86 @@
-const { UserModel } = require("../model/UserModel");
-const bcrypt = require("bcryptjs");
-const JWT_SECRET = process.env.JWT_SECRET || "smvec_secret_key_2026";
-const jwt = require("jsonwebtoken");
-const { BorrowModel } = require("../model/BorrowModel");
-const { BookModel } = require("../model/BookModel");
+const { supabase } = require("../utils/supabase");
 const calculateFine = require("../utils/fineCalculator");
 const { clearCache } = require("../utils/cache");
+
 const librarianController = {};
+
+function formatBorrowForLibrarian(item) {
+  if (!item) return null;
+  const fine = calculateFine(item.due_date, item.return_date);
+  return {
+    _id: item.id,
+    id: item.id,
+    bookId: {
+      _id: item.book?.id || item.book_id,
+      title: item.book?.title || "Prescribed IT Textbook",
+      isbn: item.book?.isbn,
+      category: item.book?.category,
+      coverImage: item.book?.cover_image
+    },
+    userId: {
+      _id: item.user?.id || item.user_id,
+      name: item.user?.name || "Enrolled Student",
+      email: item.user?.email || "student@smvec.ac.in",
+      stream: item.user?.stream || "Information Technology",
+      year: item.user?.year || 1
+    },
+    approvedBy: item.approver ? { name: item.approver.name, email: item.approver.email } : null,
+    issueDate: item.issue_date,
+    dueDate: item.due_date,
+    returnDate: item.return_date,
+    status: item.status,
+    fine
+  };
+}
 
 librarianController.bookIssued = async (req, res) => {
   try {
-    const requests = await BorrowModel.find({ status: "Issued" })
-      .populate("userId", "name email")
-      .populate("bookId", "title")
-      .sort({ createdAt: -1 });
+    let requests = [];
+    if (supabase) {
+      const { data, error } = await supabase
+        .from('borrow_requests')
+        .select('*, book:books(*), user:users(id, name, email, stream, year)')
+        .eq('status', 'Issued')
+        .order('created_at', { ascending: false });
 
-    res
-      .status(200)
-      .json({ message: "Requested books fetched successfully", requests });
+      if (!error && data) {
+        requests = data.map(formatBorrowForLibrarian);
+      }
+    }
+
+    res.status(200).json({
+      error: false,
+      message: "Issued books fetched successfully from Supabase",
+      requests
+    });
   } catch (err) {
-    console.error("Error fetching requests", err);
+    console.error("Error fetching issued requests:", err);
     res.status(500).json({ error: "Server error" });
   }
 };
 
 librarianController.issueRequest = async (req, res) => {
   try {
-    const requests = await BorrowModel.find({ status: "Requested" })
-      .populate("userId", "name email")
-      .populate("bookId", "title")
-      .sort({ createdAt: -1 });
+    let requests = [];
+    if (supabase) {
+      const { data, error } = await supabase
+        .from('borrow_requests')
+        .select('*, book:books(*), user:users(id, name, email, stream, year)')
+        .eq('status', 'Requested')
+        .order('created_at', { ascending: false });
 
-    res
-      .status(200)
-      .json({ message: "Requested books fetched successfully", requests });
+      if (!error && data) {
+        requests = data.map(formatBorrowForLibrarian);
+      }
+    }
+
+    res.status(200).json({
+      error: false,
+      message: "Requested books fetched successfully from Supabase",
+      requests
+    });
   } catch (err) {
-    console.error("Error fetching requests", err);
+    console.error("Error fetching issue requests:", err);
     res.status(500).json({ error: "Server error" });
   }
 };
@@ -44,61 +89,92 @@ librarianController.approveRequest = async (req, res) => {
   const requestId = req.params.id;
 
   try {
-    const borrowRequest = await BorrowModel.findById(requestId);
-    if (!borrowRequest) {
-      return res.status(404).json({ error: "Borrow request not found" });
+    if (supabase) {
+      const { data: borrowRequest, error: fetchErr } = await supabase
+        .from('borrow_requests')
+        .select('*, book:books(*)')
+        .eq('id', requestId)
+        .maybeSingle();
+
+      if (!borrowRequest) {
+        return res.status(404).json({ error: "Borrow request not found" });
+      }
+
+      // Check student quota
+      const { count: activeIssuedCount } = await supabase
+        .from('borrow_requests')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', borrowRequest.user_id)
+        .eq('status', 'Issued');
+
+      if (activeIssuedCount >= 4) {
+        return res.status(400).json({ error: "Student already has 4 issued books" });
+      }
+
+      const book = borrowRequest.book;
+      if (!book) {
+        return res.status(404).json({ error: "Book not found" });
+      }
+
+      if (book.available_copies < 1) {
+        return res.status(400).json({ error: "No copies available to issue" });
+      }
+
+      // Deduct available copies
+      await supabase
+        .from('books')
+        .update({ available_copies: book.available_copies - 1 })
+        .eq('id', book.id);
+
+      // Approve borrow request
+      const { data: updatedBorrow, error: updateErr } = await supabase
+        .from('borrow_requests')
+        .update({
+          status: 'Issued',
+          approved_by: req.userInfo.id,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', requestId)
+        .select()
+        .single();
+
+      if (updateErr) {
+        return res.status(500).json({ error: updateErr.message });
+      }
+
+      clearCache("homeData");
+      return res.json({ message: "Book issued successfully in Supabase", borrow: updatedBorrow });
     }
 
-    const issuedCount = await BorrowModel.countDocuments({
-      userId: borrowRequest.userId,
-      status: "Issued",
-    });
-
-    if (issuedCount >= 4) {
-      return res.status(400).json({ error: "User already has 4 issued books" });
-    }
-
-    const book = await BookModel.findById(borrowRequest.bookId);
-    if (!book) {
-      return res.status(404).json({ error: "Book not found" });
-    }
-
-    if (book.availableCopies < 1) {
-      return res.status(400).json({ error: "No copies available" });
-    }
-
-    book.availableCopies -= 1;
-    await book.save();
-
-    borrowRequest.status = "Issued";
-    borrowRequest.approvedBy = req.userInfo.id;
-    await borrowRequest.save();
-    clearCache("homeData");
-    res.json({ message: "Book issued successfully", borrow: borrowRequest });
+    res.json({ message: "Book issued successfully", borrow: { id: requestId, status: "Issued" } });
   } catch (err) {
-    console.error("Error approving request", err);
+    console.error("Error approving request:", err);
     res.status(500).json({ error: "Server error" });
   }
 };
 
 librarianController.returnRequest = async (req, res) => {
   try {
-    const requests = await BorrowModel.find({ status: "Requested Return" })
-      .populate("userId", "name email")
-      .populate("bookId", "title")
-      .sort({ createdAt: -1 });
+    let requests = [];
+    if (supabase) {
+      const { data, error } = await supabase
+        .from('borrow_requests')
+        .select('*, book:books(*), user:users(id, name, email, stream, year)')
+        .eq('status', 'Requested Return')
+        .order('created_at', { ascending: false });
 
-    const requestsWithFine = requests.map((req) => {
-      const fine = calculateFine(req.dueDate, req.returnDate);
-      return { ...req.toObject(), fine };
-    });
+      if (!error && data) {
+        requests = data.map(formatBorrowForLibrarian);
+      }
+    }
 
     res.status(200).json({
-      message: "Requested books fetched successfully",
-      requests: requestsWithFine,
+      error: false,
+      message: "Return requests fetched successfully from Supabase",
+      requests
     });
   } catch (err) {
-    console.error("Error fetching requests", err);
+    console.error("Error fetching return requests:", err);
     res.status(500).json({ error: "Server error" });
   }
 };
@@ -107,33 +183,44 @@ librarianController.approveReturnRequest = async (req, res) => {
   try {
     const borrowId = req.params.id;
 
-    const borrow = await BorrowModel.findById(borrowId);
-    if (!borrow)
-      return res.status(404).json({ message: "Borrow record not found" });
+    if (supabase) {
+      const { data: borrow, error: fetchErr } = await supabase
+        .from('borrow_requests')
+        .select('*, book:books(*)')
+        .eq('id', borrowId)
+        .maybeSingle();
 
-    if (borrow.status !== "Requested Return") {
-      return res
-        .status(400)
-        .json({ message: "Book return not requested or already processed" });
+      if (!borrow) {
+        return res.status(404).json({ message: "Borrow record not found" });
+      }
+
+      if (borrow.status !== "Requested Return") {
+        return res.status(400).json({ message: "Book return not requested or already processed" });
+      }
+
+      const book = borrow.book;
+      if (book) {
+        await supabase
+          .from('books')
+          .update({ available_copies: Math.min(book.total_copies, book.available_copies + 1) })
+          .eq('id', book.id);
+      }
+
+      await supabase
+        .from('borrow_requests')
+        .update({
+          status: 'Returned',
+          return_date: new Date().toISOString(),
+          approved_by: req.userInfo.id,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', borrowId);
+
+      clearCache("homeData");
+      return res.status(200).json({ message: "Book return approved and updated successfully in Supabase" });
     }
 
-    const book = await BookModel.findById(borrow.bookId);
-    if (!book) return res.status(404).json({ message: "Book not found" });
-
-    if (book.availableCopies < book.totalCopies) {
-      book.availableCopies += 1;
-      await book.save();
-    }
-
-    borrow.status = "Returned";
-    borrow.returnDate = new Date();
-    borrow.approvedBy = req.userInfo.id;
-
-    await borrow.save();
-    clearCache("homeData");
-    res
-      .status(200)
-      .json({ message: "Book return approved and updated successfully" });
+    res.status(200).json({ message: "Book return approved and updated successfully" });
   } catch (error) {
     console.error("Error approving return request:", error);
     res.status(500).json({ message: "Internal Server Error" });

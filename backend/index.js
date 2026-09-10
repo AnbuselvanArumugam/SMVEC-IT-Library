@@ -1,9 +1,8 @@
 const express = require('express'); 
 const app = express(); 
 const cors = require('cors'); 
-const mongoose = require("mongoose");
 require('dotenv').config();
-const { seedInitialData } = require("./utils/seedData");
+const { supabase, seedSupabaseBooks } = require("./utils/supabase");
 const users = require("./routes/user.js");
 const books = require("./routes/books.js");
 const admin = require("./routes/admin.js");
@@ -37,76 +36,10 @@ app.use(cors({
   credentials: true,
 }));
 
-const PORT = process.env.PORT || 5000;
-const uri = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/lms";
+// Background task to seed books in Supabase on startup if table is empty
+seedSupabaseBooks().catch(err => console.log("Supabase initial seed notice:", err.message));
 
-let cached = global.__mongooseCache;
-if (!cached) {
-  cached = global.__mongooseCache = { conn: null, promise: null };
-}
-
-async function connectToDatabase() {
-  if (cached.conn && mongoose.connection.readyState === 1) {
-    return cached.conn;
-  }
-
-  if (!cached.promise) {
-    const isVercel = Boolean(process.env.VERCEL);
-    const opts = {
-      serverSelectionTimeoutMS: isVercel ? 4000 : 2500,
-    };
-
-    cached.promise = (async () => {
-      try {
-        if (isVercel && (!process.env.MONGO_URI || process.env.MONGO_URI.includes("127.0.0.1") || process.env.MONGO_URI.includes("localhost"))) {
-          console.warn("⚠️ Warning: MONGO_URI is missing or points to localhost in Vercel environment. Configure MongoDB Atlas MONGO_URI in Vercel settings for cloud data persistence.");
-        }
-
-        const conn = await mongoose.connect(uri, opts);
-        console.log("✅ MongoDB Connected Successfully to:", uri.startsWith("mongodb+srv://") ? "MongoDB Atlas Cloud" : uri);
-        await seedInitialData();
-        return conn;
-      } catch (err) {
-        console.warn("Standard MongoDB connection failed:", err.message);
-        try {
-          const { MongoMemoryServer } = require("mongodb-memory-server");
-          const mongoServer = await MongoMemoryServer.create();
-          const mongoUri = mongoServer.getUri();
-          const conn = await mongoose.connect(mongoUri);
-          console.log(`InMemory MongoDB Server Started at: ${mongoUri}`);
-          await seedInitialData();
-          return conn;
-        } catch (fallbackErr) {
-          console.error("MongoDB Fallback Failed:", fallbackErr.message);
-          throw fallbackErr;
-        }
-      }
-    })();
-  }
-
-  try {
-    cached.conn = await cached.promise;
-  } catch (e) {
-    cached.promise = null;
-    throw e;
-  }
-
-  return cached.conn;
-}
-
-// Request middleware to ensure database connection is ready before any route executes
-app.use(async (req, res, next) => {
-  try {
-    if (mongoose.connection.readyState !== 1) {
-      await connectToDatabase();
-    }
-    next();
-  } catch (err) {
-    console.error("DB connection error in middleware:", err);
-    next(err);
-  }
-});
-
+// Route mounting
 app.use("/users", users);
 app.use("/books", books);
 app.use("/admin", admin);
@@ -121,17 +54,29 @@ app.use("/api/librarian", librarian);
 app.use("/api/home", home);
 
 app.get("/", (req, res) => {
-  res.send("SMVEC LMS API is running...");
+  res.json({
+    name: "SMVEC IT Department Digital Library API",
+    status: "online",
+    database: supabase ? "Supabase PostgreSQL" : "Memory / Local",
+    timestamp: new Date().toISOString()
+  });
 });
 
 app.get("/api", (req, res) => {
-  res.send("SMVEC LMS API is running...");
+  res.json({
+    name: "SMVEC IT Department Digital Library API",
+    status: "online",
+    database: supabase ? "Supabase PostgreSQL" : "Memory / Local",
+    timestamp: new Date().toISOString()
+  });
 });
+
+const PORT = process.env.PORT || 5000;
 
 if (process.env.NODE_ENV !== "test") {
   app.listen(PORT, async () => {
-    console.log(`SMVEC LMS Backend running on port ${PORT}`);
-    await connectToDatabase();
+    console.log(`🚀 SMVEC Library Backend running on port ${PORT}`);
+    console.log(`📊 Database Engine: ${supabase ? "Supabase Cloud PostgreSQL" : "Local Store"}`);
   });
 }
 
