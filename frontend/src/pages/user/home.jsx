@@ -97,16 +97,16 @@ export default function Home() {
             
             <div className="col-lg-7">
               <div className="hero-badge-pill">
-                <img src={smvecLogo} alt="SMVEC Crest" style={{ height: "22px", width: "auto" }} />
-                <span>Department of Information Technology</span>
+                <Award size={16} className="text-warning me-1" />
+                <span>Autonomous Institution • Puducherry</span>
               </div>
               
               <h1 className="hero-heading">
-                Sri Manakula Vinayagar Engineering College
+                Department of Information Technology
               </h1>
               
               <p className="hero-subheading">
-                IT Department Digital Library Portal — Browse prescribed semester course textbooks, reference guides, and technical publications.
+                Centralized Digital Library &amp; Academic Resource Portal — Search and access prescribed curriculum textbooks, reference guides, and technical publications.
               </p>
 
               {/* Search Box */}
@@ -149,24 +149,28 @@ export default function Home() {
             <div className="col-lg-5 d-none d-lg-block">
               <div className="smvec-card p-4 text-center bg-white text-dark shadow-md" style={{ borderRadius: "12px" }}>
                 <div className="d-flex justify-content-center mb-3">
-                  <img src={smvecLogo} alt="SMVEC Emblem" style={{ height: "95px", width: "auto", display: "block" }} />
+                  <img src={smvecLogo} alt="SMVEC Emblem" style={{ height: "90px", width: "auto", display: "block" }} />
                 </div>
-                <h4 className="fw-bold text-primary mb-1">SMVEC Digital Library</h4>
+                <h4 className="fw-bold text-slate-900 mb-1">Academic Resource Center</h4>
                 <p className="small text-muted mb-3">
-                  Department of Information Technology
+                  NAAC 'A' Grade Accredited • NBA Certified
                 </p>
                 <div className="p-3 bg-light rounded text-start small mb-3 border">
                   <div className="d-flex justify-content-between mb-1">
-                    <span className="text-muted">Library Access:</span>
-                    <span className="fw-bold text-success">Active Online</span>
+                    <span className="text-muted">Digital Access:</span>
+                    <span className="fw-bold text-success">Active Online (24/7)</span>
+                  </div>
+                  <div className="d-flex justify-content-between mb-1">
+                    <span className="text-muted">Student Lending:</span>
+                    <span className="fw-bold text-primary">Max 4 Books (14 Days)</span>
                   </div>
                   <div className="d-flex justify-content-between">
-                    <span className="text-muted">Student Borrowing:</span>
-                    <span className="fw-bold text-primary">3 Books / Loan</span>
+                    <span className="text-muted">Coverage:</span>
+                    <span className="fw-bold text-dark">Semester 1 to 8 IT Curricula</span>
                   </div>
                 </div>
                 <Link to="/books" className="btn btn-smvec-primary w-100 py-2">
-                  <BookOpen size={16} /> View Book Catalog
+                  <BookOpen size={16} /> Explore IT Catalog
                 </Link>
               </div>
             </div>

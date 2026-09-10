@@ -173,3 +173,50 @@ a {
   border-color: var(--smvec-blue);
   box-shadow: 0 0 0 3px rgba(53, 66, 154, 0.15);
 }
+
+/* Global Hero Section Styling */
+.smvec-hero, .smvec-hero-section {
+  background-color: #35429A !important;
+  color: #ffffff !important;
+  padding: 3rem 0 3.5rem;
+  border-bottom: 4px solid #DBA328;
+}
+
+.hero-heading, .hero-main-title {
+  font-size: 2.2rem;
+  font-weight: 800;
+  color: #ffffff !important;
+  margin-bottom: 0.75rem;
+  line-height: 1.25;
+}
+
+.hero-subheading, .hero-main-subtitle {
+  font-size: 1.05rem;
+  color: #e2e8f0 !important;
+  margin-bottom: 1.75rem;
+}
+
+/* Print styles for Permission Slips / Gate Passes */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #printable-gate-pass, #printable-gate-pass * {
+    visibility: visible;
+  }
+  #printable-gate-pass {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    margin: 0;
+    padding: 20px;
+    background: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    border: 2px solid #35429A !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

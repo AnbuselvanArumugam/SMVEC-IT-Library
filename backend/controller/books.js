@@ -193,16 +193,20 @@ booksController.getLatestBooks = async (req, res) => {
 booksController.getParticularBook = async (req, res) => {
   try {
     const id = req.params.id;
-    const book = await BookModel.findById(id).populate(
-      "addedBy",
-      "name email role"
-    );
+    const mongoose = require("mongoose");
+    let book = null;
+    if (mongoose.Types.ObjectId.isValid(id)) {
+      book = await BookModel.findById(id).populate("addedBy", "name email role");
+    }
     if (!book) {
-      return res.status(404).json({ message: "Book not found" });
+      book = await BookModel.findOne({ $or: [{ bookId: id }, { isbn: id }] }).populate("addedBy", "name email role");
+    }
+    if (!book) {
+      return res.status(404).json({ error: true, message: "Book not found" });
     }
     res.status(200).json(book);
   } catch (error) {
-    res.status(500).json({ message: "internal server error", error });
+    res.status(500).json({ error: true, message: "Internal server error", error: error.message });
   }
 };
 
@@ -310,36 +314,57 @@ booksController.reqIssueBook = async (req, res) => {
   try {
     const userid = req.userInfo.id;
     const { bookid } = req.params;
+    const mongoose = require("mongoose");
+    const { UserModel } = require("../model/UserModel");
 
-    // Check if book exists
-    const book = await BookModel.findById(bookid);
+    // Check if book exists by ObjectId or bookId / isbn
+    let book = null;
+    if (mongoose.Types.ObjectId.isValid(bookid)) {
+      book = await BookModel.findById(bookid);
+    }
     if (!book) {
-      return res.status(404).json({ error: true, message: "Book not found" });
+      book = await BookModel.findOne({ $or: [{ bookId: bookid }, { isbn: bookid }] });
+    }
+    if (!book) {
+      return res.status(404).json({ error: true, message: "Book record not found in inventory" });
     }
 
     if (book.availableCopies < 1) {
-      return res.status(400).json({ error: true, message: "No available copies to issue" });
+      return res.status(400).json({ error: true, message: "No available copies to issue for this textbook" });
+    }
+
+    // Resolve user ObjectId
+    let user = null;
+    if (mongoose.Types.ObjectId.isValid(userid)) {
+      user = await UserModel.findById(userid);
+    }
+    if (!user && req.userInfo.email) {
+      user = await UserModel.findOne({ email: req.userInfo.email.trim().toLowerCase() });
+    }
+    const realUserId = user ? user._id : (mongoose.Types.ObjectId.isValid(userid) ? userid : null);
+    if (!realUserId) {
+      return res.status(401).json({ error: true, message: "User session invalid. Please log in again." });
     }
 
     // Check if user already has 4 books that are either issued, requested, or requested for return
     const currentCount = await BorrowModel.countDocuments({
-      userId: userid,
+      userId: realUserId,
       status: { $in: ["Requested", "Issued", "Requested Return"] }
     });
 
     if (currentCount >= 4) {
-      return res.status(400).json({ error: true, message: "You cannot request or issue more than 4 books at a time, including books pending return approval." });
+      return res.status(400).json({ error: true, message: "You cannot request or issue more than 4 books at a time." });
     }
 
     // Check if this specific book is already requested/issued by the user
     const existingRequest = await BorrowModel.findOne({
-      userId: userid,
-      bookId: bookid,
-      status: { $in: ["Requested", "Issued"] }
+      userId: realUserId,
+      bookId: book._id,
+      status: { $in: ["Requested", "Issued", "Requested Return"] }
     });
 
     if (existingRequest) {
-      return res.status(400).json({ error: true, message: "You already requested or issued this book" });
+      return res.status(400).json({ error: true, message: "You already have an active request or loan for this book." });
     }
 
     const today = new Date();
@@ -347,8 +372,8 @@ booksController.reqIssueBook = async (req, res) => {
     dueDate.setDate(today.getDate() + 14);
 
     const newBorrow = new BorrowModel({
-      bookId: bookid,
-      userId: userid,
+      bookId: book._id,
+      userId: realUserId,
       issueDate: today,
       dueDate,
       status: "Requested",
@@ -358,13 +383,13 @@ booksController.reqIssueBook = async (req, res) => {
 
     res.status(200).json({
       error: false,
-      message: "Book request submitted. Wait for librarian approval.",
+      message: "Book issue request submitted to IT Librarian desk successfully!",
       borrow: newBorrow
     });
 
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Internal server error" });
+    console.error("reqIssueBook error:", error);
+    res.status(500).json({ error: true, message: "Internal server error: " + error.message });
   }
 };
 
@@ -398,8 +423,9 @@ booksController.getIssuedBooks = async (req, res) => {
       returnDate: null,
       status: { $in: ["Issued", "Requested", "Requested Return"] }
     })
-      .populate("bookId", "title author category isbn price coverImage")
-      .populate("userId", "name email role")
+      .populate("bookId", "title author category isbn price coverImage bookId rackNo publications localOrForeign")
+      .populate("userId", "name email role stream year department rollNo")
+      .populate("approvedBy", "name email role")
       .sort({ issueDate: -1 });
 
     if (!issuedBooks || issuedBooks.length === 0) {
