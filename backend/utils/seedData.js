@@ -1,86 +1,153 @@
-const { UserModel } = require("../model/UserModel");
-const { BookModel } = require("../model/BookModel");
-const { hashPassword } = require("./hash");
+const { supabase } = require("../config/supabase");
 const fs = require("fs");
 const path = require("path");
 
-const seedInitialData = async () => {
+const defaultAccounts = [
+  {
+    email: "admin@smvec.ac.in",
+    password: "admin123",
+    name: "SMVEC Administrator",
+    role: "admin",
+    stream: "Department of Information Technology (Admin)",
+    year: 4
+  },
+  {
+    email: "librarian@smvec.ac.in",
+    password: "librarian123",
+    name: "SMVEC IT Department Librarian",
+    role: "librarian",
+    stream: "Department of Information Technology (Staff)",
+    year: 4
+  },
+  {
+    email: "student@smvec.ac.in",
+    password: "student123",
+    name: "Anbuselvan R",
+    role: "user",
+    stream: "Information Technology",
+    year: 3
+  }
+];
+
+async function seedDefaultUsers() {
+  if (!supabase) return;
+  console.log("👤 Ensuring default accounts exist in Supabase Auth...");
+
+  for (const acc of defaultAccounts) {
+    try {
+      // 1. Try to create user
+      const { data: createdUser, error: createErr } = await supabase.auth.admin.createUser({
+        email: acc.email,
+        password: acc.password,
+        email_confirm: true,
+        user_metadata: {
+          name: acc.name,
+          role: acc.role,
+          stream: acc.stream,
+          year: acc.year
+        }
+      });
+
+      let userId = createdUser?.user?.id;
+
+      if (createErr) {
+        // If user already exists, find their ID and update password
+        const { data: userList } = await supabase.auth.admin.listUsers();
+        const existing = (userList?.users || []).find(u => u.email === acc.email);
+        if (existing) {
+          userId = existing.id;
+          await supabase.auth.admin.updateUserById(existing.id, {
+            password: acc.password,
+            user_metadata: {
+              name: acc.name,
+              role: acc.role,
+              stream: acc.stream,
+              year: acc.year
+            }
+          });
+        }
+      }
+
+      if (userId) {
+        // Upsert into public.profiles
+        await supabase.from("profiles").upsert({
+          id: userId,
+          name: acc.name,
+          email: acc.email,
+          role: acc.role,
+          stream: acc.stream,
+          year: acc.year
+        });
+      }
+    } catch (err) {
+      console.warn(`Notice seeding account ${acc.email}:`, err.message);
+    }
+  }
+  console.log("✅ Default accounts verified.");
+}
+
+async function seedBooksCatalog() {
+  if (!supabase) return;
   try {
-    // 1. Seed / Update Default Admin User with Bcrypt password
-    const hashedAdminPassword = hashPassword("admin123");
-    let adminUser = await UserModel.findOne({ email: "admin@smvec.ac.in" });
-    if (!adminUser) {
-      adminUser = new UserModel({
-        name: "SMVEC System Admin",
-        email: "admin@smvec.ac.in",
-        password: hashedAdminPassword,
-        role: "admin"
-      });
-      await adminUser.save();
-    } else {
-      adminUser.password = hashedAdminPassword;
-      await adminUser.save();
+    const { count, error } = await supabase.from("books").select("id", { count: "exact", head: true });
+    if (error) {
+      console.warn("Notice checking books table in Supabase:", error.message);
+      return;
     }
-    console.log("Default Admin Account Ready (Bcrypt): admin@smvec.ac.in / admin123");
 
-    // 2. Seed / Update Default Librarian User with Bcrypt password
-    const hashedLibPassword = hashPassword("librarian123");
-    let libUser = await UserModel.findOne({ email: "librarian@smvec.ac.in" });
-    if (!libUser) {
-      libUser = new UserModel({
-        name: "IT Dept Librarian",
-        email: "librarian@smvec.ac.in",
-        password: hashedLibPassword,
-        role: "librarian"
-      });
-      await libUser.save();
-    } else {
-      libUser.password = hashedLibPassword;
-      await libUser.save();
+    if (count && count > 0) {
+      console.log(`📚 Supabase books table has ${count} records. Skipping bulk seed.`);
+      return;
     }
-    console.log("Default Librarian Account Ready (Bcrypt): librarian@smvec.ac.in / librarian123");
 
-    // 3. Seed / Update Default Student User with Bcrypt password
-    const hashedStudentPassword = hashPassword("student123");
-    let studentUser = await UserModel.findOne({ email: "student@smvec.ac.in" });
-    if (!studentUser) {
-      studentUser = new UserModel({
-        name: "Anbuselvan",
-        email: "student@smvec.ac.in",
-        password: hashedStudentPassword,
-        role: "user",
-        stream: "Information Technology",
-        year: 3
-      });
-      await studentUser.save();
-    } else {
-      studentUser.password = hashedStudentPassword;
-      await studentUser.save();
+    console.log("📚 Seeding IT Department Book Catalog into Supabase...");
+    let seedBooks = [];
+    const seedPath = path.join(__dirname, "all_books_seed.json");
+    const fallbackPath = path.join(__dirname, "../../frontend/src/assets/all_books.json");
+
+    if (fs.existsSync(seedPath)) {
+      seedBooks = JSON.parse(fs.readFileSync(seedPath, "utf8"));
+    } else if (fs.existsSync(fallbackPath)) {
+      seedBooks = JSON.parse(fs.readFileSync(fallbackPath, "utf8"));
     }
-    console.log("Default Student Account Ready (Bcrypt): student@smvec.ac.in / student123");
 
-    // 4. Seed Full 1,023 IT Department Textbooks with exact calculated physical copy counts
-    const seedFilePath = path.join(__dirname, "all_books_seed.json");
-    if (fs.existsSync(seedFilePath)) {
-      const rawData = fs.readFileSync(seedFilePath, "utf-8");
-      const booksList = JSON.parse(rawData);
+    if (!seedBooks || seedBooks.length === 0) return;
 
-      // Check if existing records need refreshing (e.g. legacy totalCopies === 8)
-      const sample = await BookModel.findOne({ isbn: "ITPOECSD/01" });
-      if (!sample || sample.totalCopies === 8) {
-        await BookModel.deleteMany({});
-        const formattedBooks = booksList.map((b) => ({
-          ...b,
-          addedBy: adminUser._id
-        }));
-        await BookModel.insertMany(formattedBooks);
-        console.log(`Successfully Seeded ${formattedBooks.length} Real IT Dept Books with exact copy counts!`);
+    const records = seedBooks.map((b, idx) => ({
+      title: b.title || "Untitled",
+      author: b.author || "Faculty",
+      category: b.category || "Information Technology",
+      isbn: b.isbn || `978-SMVEC-${idx + 100}`,
+      book_id: b.bookId || b.isbn || `IT-${idx + 1}`,
+      publications: b.publications || "SMVEC Publications",
+      local_or_foreign: b.localOrForeign || "Indian Edition",
+      rack_no: b.rackNo || "IT-RACK-01",
+      description: b.description || "Department reference textbook.",
+      available_copies: Number(b.availableCopies) || 5,
+      total_copies: Number(b.totalCopies) || 5,
+      cover_image: b.coverImage || "https://images.unsplash.com/photo-1532012164546-f432f2e3777a?auto=format&fit=crop&q=80&w=400",
+      price: Number(b.price) || 450
+    }));
+
+    // Insert in batches of 500
+    const chunkSize = 500;
+    for (let i = 0; i < records.length; i += chunkSize) {
+      const chunk = records.slice(i, i + chunkSize);
+      const { error: batchErr } = await supabase.from("books").upsert(chunk, { onConflict: "isbn" });
+      if (batchErr) {
+        console.error(`Batch insert error at offset ${i}:`, batchErr.message);
       }
     }
 
-  } catch (error) {
-    console.error("Error seeding initial data:", error.message);
+    console.log(`✅ Seeded ${records.length} books into Supabase successfully!`);
+  } catch (err) {
+    console.error("seedBooksCatalog error:", err.message);
   }
-};
+}
+
+async function seedInitialData() {
+  await seedDefaultUsers();
+  await seedBooksCatalog();
+}
 
 module.exports = { seedInitialData };

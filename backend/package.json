@@ -1,7 +1,7 @@
 {
   "name": "backend",
   "version": "1.0.0",
-  "description": "",
+  "description": "SMVEC Department of Information Technology Library Backend",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
@@ -11,18 +11,11 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "@supabase/supabase-js": "^2.116.0",
-    "bcryptjs": "^3.0.1",
+    "@supabase/supabase-js": "^2.49.1",
     "body-parser": "^1.20.3",
-    "cloudinary": "^1.41.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
-    "jsonwebtoken": "^9.0.2",
-    "mongodb-memory-server": "^11.2.0",
-    "mongoose": "^8.10.1",
-    "multer": "^1.4.5-lts.2",
-    "multer-storage-cloudinary": "^4.0.0",
-    "nodemailer": "^6.10.1"
+    "multer": "^1.4.5-lts.2"
   }
 }

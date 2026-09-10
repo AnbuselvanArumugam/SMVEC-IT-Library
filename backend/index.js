@@ -1,8 +1,8 @@
-const express = require('express'); 
-const app = express(); 
-const cors = require('cors'); 
+const express = require('express');
+const app = express();
+const cors = require('cors');
 require('dotenv').config();
-const { supabase, seedSupabaseBooks } = require("./utils/supabase");
+const { seedInitialData } = require("./utils/seedData");
 const users = require("./routes/user.js");
 const books = require("./routes/books.js");
 const admin = require("./routes/admin.js");
@@ -21,9 +21,9 @@ app.use(cors({
   origin: function (origin, callback) {
     if (!origin) return callback(null, true);
     const isLocal = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
-    const isAllowed = 
-      isLocal || 
-      allowedOrigins.includes(origin) || 
+    const isAllowed =
+      isLocal ||
+      allowedOrigins.includes(origin) ||
       origin.endsWith(".vercel.app") ||
       (process.env.FRONTEND_URL && origin === process.env.FRONTEND_URL.replace(/\/+$/, ''));
 
@@ -36,8 +36,8 @@ app.use(cors({
   credentials: true,
 }));
 
-// Background task to seed books in Supabase on startup if table is empty
-seedSupabaseBooks().catch(err => console.log("Supabase initial seed notice:", err.message));
+// Run startup database seed check
+seedInitialData().catch(err => console.log("Supabase startup check notice:", err.message));
 
 // Route mounting
 app.use("/users", users);
@@ -57,7 +57,7 @@ app.get("/", (req, res) => {
   res.json({
     name: "SMVEC IT Department Digital Library API",
     status: "online",
-    database: supabase ? "Supabase PostgreSQL" : "Memory / Local",
+    database: "Supabase PostgreSQL",
     timestamp: new Date().toISOString()
   });
 });
@@ -66,7 +66,7 @@ app.get("/api", (req, res) => {
   res.json({
     name: "SMVEC IT Department Digital Library API",
     status: "online",
-    database: supabase ? "Supabase PostgreSQL" : "Memory / Local",
+    database: "Supabase PostgreSQL",
     timestamp: new Date().toISOString()
   });
 });
@@ -74,9 +74,9 @@ app.get("/api", (req, res) => {
 const PORT = process.env.PORT || 5000;
 
 if (process.env.NODE_ENV !== "test") {
-  app.listen(PORT, async () => {
+  app.listen(PORT, () => {
     console.log(`🚀 SMVEC Library Backend running on port ${PORT}`);
-    console.log(`📊 Database Engine: ${supabase ? "Supabase Cloud PostgreSQL" : "Local Store"}`);
+    console.log(`📊 Database Engine: Supabase Cloud PostgreSQL`);
   });
 }
 

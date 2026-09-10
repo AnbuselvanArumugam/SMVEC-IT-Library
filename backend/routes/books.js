@@ -3,7 +3,7 @@ const  router = express.Router();
 const {booksController} = require("../controller/books")
 const {userAuth} = require("../middlewares/userAuth");
 const {checkRole} = require("../middlewares/checkRole");
-const {upload} = require("../utils/cloudConfig");
+const {upload} = require("../utils/storage");
 
 router.post("/add", userAuth, checkRole(["admin", "librarian"]), upload.single("coverImage"), booksController.addNewBook);
 router.get("/issued", userAuth, checkRole(["user", "admin", "librarian"]), booksController.getIssuedBooks);

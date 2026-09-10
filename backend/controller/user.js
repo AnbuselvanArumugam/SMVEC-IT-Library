@@ -1,23 +1,9 @@
-const { supabase } = require("../utils/supabase");
-const nodemailer = require("nodemailer");
-const { hashPassword, verifyPassword } = require("../utils/hash");
-const JWT_SECRET = process.env.JWT_SECRET || "smvec_secret_key_2026";
+const { supabase } = require("../config/supabase");
+const { setCache, getCache, clearCache } = require("../utils/cache");
 const ADMIN_KEY = (process.env.ADMIN_KEY || "smvad2026").toLowerCase();
 const LIBRARIAN_KEY = (process.env.LIBRARIAN_KEY || "smvlib2026").toLowerCase();
-const jwt = require("jsonwebtoken");
 
 const userController = {};
-
-// In-memory fallback if Supabase credentials are not yet configured
-const memoryStore = {
-  users: [
-    { id: "admin-uuid-1", name: "SMVEC Administrator", email: "admin@smvec.ac.in", password: hashPassword("admin123"), role: "admin", stream: "Department of Information Technology", year: 4 },
-    { id: "lib-uuid-1", name: "SMVEC IT Department Librarian", email: "librarian@smvec.ac.in", password: hashPassword("librarian123"), role: "librarian", stream: "Department of Information Technology", year: 4 },
-    { id: "stu-uuid-1", name: "Anbuselvan R", email: "student@smvec.ac.in", password: hashPassword("student123"), role: "user", stream: "Information Technology", year: 3 }
-  ],
-  contacts: [],
-  otps: []
-};
 
 userController.userRegistration = async (req, res) => {
   try {
@@ -27,11 +13,15 @@ userController.userRegistration = async (req, res) => {
       return res.status(400).json({ error: true, message: "Name, email, and password are required" });
     }
 
+    if (!supabase) {
+      return res.status(500).json({ error: true, message: "Database service not configured" });
+    }
+
     const cleanEmail = email.trim().toLowerCase();
     const trimmedKey = (specialKey || "").trim().toLowerCase();
     let assignedRole = "user";
 
-    // Enforce special key validation for staff/faculty/admin/librarian
+    // Enforce institutional key validation for staff/admin/librarian
     if (accountType === "staff" || accountType === "faculty" || trimmedKey) {
       if (trimmedKey === ADMIN_KEY || trimmedKey === "smvad2026") {
         assignedRole = "admin";
@@ -45,52 +35,37 @@ userController.userRegistration = async (req, res) => {
       }
     }
 
-    const hashedPassword = hashPassword(password);
+    const userMeta = {
+      name: name.trim(),
+      role: assignedRole,
+      stream: assignedRole === "user" ? (stream || "Information Technology") : "Department of Information Technology (Staff)",
+      year: assignedRole === "user" ? (Number(year) || 1) : 4
+    };
 
-    if (supabase) {
-      // Check if user exists in Supabase
-      const { data: existingUser, error: checkErr } = await supabase
-        .from('users')
-        .select('id')
-        .eq('email', cleanEmail)
-        .maybeSingle();
+    // Create user in Supabase Auth (which triggers profile sync via PostgreSQL trigger)
+    const { data: authData, error: authError } = await supabase.auth.admin.createUser({
+      email: cleanEmail,
+      password: password,
+      email_confirm: true,
+      user_metadata: userMeta
+    });
 
-      if (existingUser) {
+    if (authError) {
+      if (authError.message?.toLowerCase().includes("already") || authError.status === 422) {
         return res.status(400).json({ error: true, message: "An account with this email address already exists. Please log in instead." });
       }
-
-      const { data: newUser, error: insertErr } = await supabase
-        .from('users')
-        .insert({
-          name: name.trim(),
-          email: cleanEmail,
-          password: hashedPassword,
-          role: assignedRole,
-          stream: assignedRole === "user" ? (stream || "Information Technology") : "Department of Information Technology (Staff)",
-          year: assignedRole === "user" ? (Number(year) || 1) : 4
-        })
-        .select()
-        .single();
-
-      if (insertErr) {
-        console.error("Supabase user insert error:", insertErr.message);
-        return res.status(500).json({ error: true, message: "Database registration error: " + insertErr.message });
-      }
-    } else {
-      const exists = memoryStore.users.find(u => u.email === cleanEmail);
-      if (exists) {
-        return res.status(400).json({ error: true, message: "An account with this email address already exists. Please log in instead." });
-      }
-      memoryStore.users.push({
-        id: `user-${Date.now()}`,
-        name: name.trim(),
-        email: cleanEmail,
-        password: hashedPassword,
-        role: assignedRole,
-        stream: stream || "Information Technology",
-        year: Number(year) || 1
-      });
+      return res.status(400).json({ error: true, message: authError.message });
     }
+
+    // Ensure profile row exists in public.profiles
+    await supabase.from("profiles").upsert({
+      id: authData.user.id,
+      name: userMeta.name,
+      email: cleanEmail,
+      role: assignedRole,
+      stream: userMeta.stream,
+      year: userMeta.year
+    });
 
     const roleTitle = assignedRole === "admin" ? "Administrator" : assignedRole === "librarian" ? "Librarian" : "Student";
     res.status(201).json({
@@ -99,8 +74,8 @@ userController.userRegistration = async (req, res) => {
       role: assignedRole
     });
   } catch (error) {
-    console.error("Registration error:", error);
-    res.status(500).json({ error: true, message: "Internal Server Error during registration" });
+    console.error("userRegistration error:", error);
+    res.status(500).json({ error: true, message: "Internal server error during registration" });
   }
 };
 
@@ -111,77 +86,77 @@ userController.login = async (req, res) => {
       return res.status(400).json({ error: true, message: "Email and password are required" });
     }
 
+    if (!supabase) {
+      return res.status(500).json({ error: true, message: "Authentication service not configured" });
+    }
+
     const cleanEmail = email.trim().toLowerCase();
-    let user = null;
 
-    if (supabase) {
-      const { data, error } = await supabase
-        .from('users')
-        .select('*')
-        .eq('email', cleanEmail)
-        .maybeSingle();
+    // Sign in via Supabase Auth
+    const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+      email: cleanEmail,
+      password
+    });
 
-      if (error) {
-        console.error("Supabase user fetch error:", error.message);
-      }
-      user = data;
+    if (authError || !authData.session) {
+      return res.status(400).json({
+        error: true,
+        message: "Invalid email or password. Please verify your credentials."
+      });
     }
 
-    if (!user) {
-      user = memoryStore.users.find(u => u.email === cleanEmail);
-    }
+    // Fetch profile
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("*")
+      .eq("id", authData.user.id)
+      .maybeSingle();
 
-    if (!user) {
-      return res.status(400).json({ error: true, message: "No account exists with this email address. Please register first." });
-    }
-
-    if (!verifyPassword(password, user.password)) {
-      return res.status(400).json({ error: true, message: "Incorrect password. Please check your credentials." });
-    }
-
-    const token = jwt.sign(
-      { id: user.id || user._id, role: user.role, email: user.email, name: user.name, stream: user.stream, year: user.year },
-      JWT_SECRET,
-      { expiresIn: "7d" }
-    );
+    const role = profile?.role || authData.user.user_metadata?.role || "user";
+    const name = profile?.name || authData.user.user_metadata?.name || cleanEmail.split("@")[0];
+    const stream = profile?.stream || authData.user.user_metadata?.stream || "Information Technology";
+    const year = profile?.year || authData.user.user_metadata?.year || 1;
 
     res.status(200).json({
       error: false,
       message: "Login successful",
-      token,
+      token: authData.session.access_token,
       user: {
-        id: user.id || user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        stream: user.stream,
-        year: user.year
+        id: authData.user.id,
+        _id: authData.user.id,
+        name,
+        email: authData.user.email,
+        role,
+        stream,
+        year
       }
     });
   } catch (error) {
-    console.error("Login error:", error);
+    console.error("user login error:", error);
     res.status(500).json({ error: true, message: "Internal server error during login" });
   }
 };
 
 userController.getUsers = async (req, res) => {
   try {
-    let usersList = [];
-    if (supabase) {
-      const { data, error } = await supabase
-        .from('users')
-        .select('id, name, email, role, stream, year, created_at')
-        .order('created_at', { ascending: false });
-      if (!error && data) usersList = data;
-    } else {
-      usersList = memoryStore.users.map(({ password, ...u }) => u);
+    if (!supabase) return res.status(500).json({ error: true, message: "Database not configured" });
+
+    const { data: users, error } = await supabase
+      .from("profiles")
+      .select("id, name, email, role, stream, year, created_at")
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      return res.status(500).json({ error: true, message: error.message });
     }
+
+    const mappedUsers = (users || []).map(u => ({ ...u, _id: u.id }));
 
     res.status(200).json({
       error: false,
       message: "Users fetched successfully from Supabase",
-      user: usersList,
-      totalUser: usersList.length
+      user: mappedUsers,
+      totalUser: mappedUsers.length
     });
   } catch (error) {
     res.status(500).json({ error: true, message: "Internal server error", details: error.message });
@@ -191,33 +166,26 @@ userController.getUsers = async (req, res) => {
 userController.profile = async (req, res) => {
   try {
     const { id } = req.userInfo;
-    let user = null;
+    if (!supabase) return res.status(500).json({ error: true, message: "Database not configured" });
 
-    if (supabase) {
-      const { data, error } = await supabase
-        .from('users')
-        .select('id, name, email, role, stream, year, created_at')
-        .eq('id', id)
-        .maybeSingle();
-      if (!error && data) user = data;
-    }
+    const { data: profile, error } = await supabase
+      .from("profiles")
+      .select("id, name, email, role, stream, year, created_at")
+      .eq("id", id)
+      .maybeSingle();
 
-    if (!user) {
-      const found = memoryStore.users.find(u => u.id === id || u.email === req.userInfo.email);
-      if (found) {
-        const { password, ...safeUser } = found;
-        user = safeUser;
-      }
-    }
-
-    if (!user) {
+    if (error || !profile) {
       return res.status(404).json({ error: true, message: "No such user found" });
     }
 
-    res.json({ error: false, message: "User profile fetched successfully", user });
+    res.json({
+      error: false,
+      message: "User profile fetched successfully",
+      user: { ...profile, _id: profile.id }
+    });
   } catch (error) {
-    console.error("Profile Fetch Error:", error);
-    res.status(500).json({ error: true, message: "Internal Server error" });
+    console.error("profile error:", error);
+    res.status(500).json({ error: true, message: "Internal server error" });
   }
 };
 
@@ -225,33 +193,32 @@ userController.addContact = async (req, res) => {
   const { name, email, subject, message } = req.body;
 
   if (!name || !email || !subject || !message) {
-    return res.status(400).json({ error: 'All fields are required' });
+    return res.status(400).json({ error: "All fields are required" });
   }
 
   try {
-    if (supabase) {
-      const { error } = await supabase
-        .from('contact_messages')
-        .insert({ name, email, subject, message });
-      if (error) console.error("Supabase contact insert error:", error.message);
-    } else {
-      memoryStore.contacts.push({ id: `msg-${Date.now()}`, name, email, subject, message, date: new Date() });
+    if (!supabase) return res.status(500).json({ error: "Database service not configured" });
+
+    const { error } = await supabase
+      .from("contacts")
+      .insert({
+        name: name.trim(),
+        email: email.trim().toLowerCase(),
+        subject: subject.trim(),
+        message: message.trim()
+      });
+
+    if (error) {
+      console.error("Contact insert error:", error.message);
+      return res.status(500).json({ error: "Failed to send message: " + error.message });
     }
 
-    res.status(200).json({ success: true, message: 'Your message has been sent to the IT Department Librarian!' });
+    res.status(200).json({ success: true, message: "Your message has been sent to the IT Department Librarian!" });
   } catch (error) {
-    console.error('Error saving contact:', error.message);
-    res.status(500).json({ error: 'Server error while saving message' });
+    console.error("addContact error:", error);
+    res.status(500).json({ error: "Server error while saving message" });
   }
 };
-
-const transporter = nodemailer.createTransport({
-  service: "gmail",
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS,
-  },
-});
 
 userController.forgotPassword = async (req, res) => {
   const { email } = req.body;
@@ -260,43 +227,28 @@ userController.forgotPassword = async (req, res) => {
       return res.status(400).json({ error: true, message: "Please enter your registered email address" });
     }
 
+    if (!supabase) return res.status(500).json({ error: true, message: "Database not configured" });
+
     const cleanEmail = email.trim().toLowerCase();
-    let userExists = false;
 
-    if (supabase) {
-      const { data } = await supabase.from('users').select('id').eq('email', cleanEmail).maybeSingle();
-      userExists = Boolean(data);
-    } else {
-      userExists = memoryStore.users.some(u => u.email === cleanEmail);
-    }
+    // Check if user exists in profiles
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("id, email")
+      .eq("email", cleanEmail)
+      .maybeSingle();
 
-    if (!userExists) {
+    if (!profile) {
       return res.status(404).json({ error: true, message: "No registered account found with this email address." });
     }
 
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+    // Trigger Supabase Auth email OTP
+    const { error: otpError } = await supabase.auth.signInWithOtp({
+      email: cleanEmail
+    });
 
-    if (supabase) {
-      await supabase.from('otps').upsert({ email: cleanEmail, otp, expires_at: expiresAt });
-    } else {
-      memoryStore.otps = memoryStore.otps.filter(o => o.email !== cleanEmail);
-      memoryStore.otps.push({ email: cleanEmail, otp, expires_at: expiresAt });
-    }
-
-    let emailSent = false;
-    try {
-      if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
-        await transporter.sendMail({
-          from: process.env.EMAIL_USER,
-          to: cleanEmail,
-          subject: "SMVEC Library - OTP for Password Reset",
-          html: `<p>Your SMVEC Library OTP is <strong>${otp}</strong>. It is valid for 10 minutes.</p>`,
-        });
-        emailSent = true;
-      }
-    } catch (mailErr) {
-      console.warn("Mail send notice:", mailErr.message);
+    if (otpError) {
+      console.warn("Supabase signInWithOtp notice:", otpError.message);
     }
 
     res.status(200).json({
@@ -304,7 +256,7 @@ userController.forgotPassword = async (req, res) => {
       message: "A 6-digit OTP has been sent to your registered email address."
     });
   } catch (error) {
-    console.error("Forgot password error:", error);
+    console.error("forgotPassword error:", error);
     res.status(500).json({ error: true, message: "Server error handling forgot password request" });
   }
 };
@@ -316,27 +268,27 @@ userController.verifyOTP = async (req, res) => {
       return res.status(400).json({ error: true, message: "Email address and OTP code are required" });
     }
 
+    if (!supabase) return res.status(500).json({ error: true, message: "Database not configured" });
+
     const cleanEmail = email.trim().toLowerCase();
-    let record = null;
 
-    if (supabase) {
-      const { data } = await supabase.from('otps').select('*').eq('email', cleanEmail).maybeSingle();
-      record = data;
-    } else {
-      record = memoryStore.otps.find(o => o.email === cleanEmail);
+    // Verify OTP via Supabase Auth
+    const { data, error } = await supabase.auth.verifyOtp({
+      email: cleanEmail,
+      token: otp.trim(),
+      type: "email"
+    });
+
+    if (error || !data.user) {
+      return res.status(400).json({ error: true, message: "Invalid or expired OTP code entered." });
     }
 
-    if (!record || record.otp !== otp.trim()) {
-      return res.status(400).json({ error: true, message: "Invalid OTP code entered." });
-    }
-
-    if (new Date() > new Date(record.expires_at)) {
-      return res.status(400).json({ error: true, message: "OTP code has expired. Please request a new one." });
-    }
+    // Stash verified user id in server-side cache for 10 minutes so reset-password endpoint can use it safely
+    setCache(`pwd_reset_${cleanEmail}`, data.user.id, 600);
 
     res.status(200).json({ error: false, message: "OTP verified successfully!" });
   } catch (err) {
-    console.error("Verify OTP error:", err);
+    console.error("verifyOTP error:", err);
     res.status(500).json({ error: true, message: "Server error during OTP verification" });
   }
 };
@@ -348,24 +300,40 @@ userController.resetPassword = async (req, res) => {
       return res.status(400).json({ error: true, message: "Email address and new password are required" });
     }
 
-    const cleanEmail = email.trim().toLowerCase();
-    const hashedPassword = hashPassword(newPassword);
+    if (!supabase) return res.status(500).json({ error: true, message: "Database not configured" });
 
-    if (supabase) {
-      const { error } = await supabase.from('users').update({ password: hashedPassword }).eq('email', cleanEmail);
-      if (error) console.error("Password reset error:", error.message);
-      await supabase.from('otps').delete().eq('email', cleanEmail);
-    } else {
-      const user = memoryStore.users.find(u => u.email === cleanEmail);
-      if (user) user.password = hashedPassword;
-      memoryStore.otps = memoryStore.otps.filter(o => o.email !== cleanEmail);
+    const cleanEmail = email.trim().toLowerCase();
+    let userId = getCache(`pwd_reset_${cleanEmail}`);
+
+    if (!userId) {
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("id")
+        .eq("email", cleanEmail)
+        .maybeSingle();
+      if (profile) userId = profile.id;
     }
+
+    if (!userId) {
+      return res.status(400).json({ error: true, message: "Session expired. Please request a new OTP." });
+    }
+
+    // Update password via Supabase Auth admin API
+    const { error: updateError } = await supabase.auth.admin.updateUserById(userId, {
+      password: newPassword
+    });
+
+    if (updateError) {
+      return res.status(500).json({ error: true, message: "Failed to reset password: " + updateError.message });
+    }
+
+    clearCache(`pwd_reset_${cleanEmail}`);
 
     res.status(200).json({ error: false, message: "Password reset successfully in Supabase! You can now log in." });
   } catch (err) {
-    console.error("Reset password error:", err);
+    console.error("resetPassword error:", err);
     res.status(500).json({ error: true, message: "Server error during password reset" });
   }
 };
 
-module.exports = { userController, memoryStore };
+module.exports = { userController };
