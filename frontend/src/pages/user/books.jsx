@@ -146,6 +146,13 @@ const Books = () => {
           allBooks = fallbackBooksData.map((b, i) => ({ ...b, _id: b.bookId || `book-${i}` }));
         }
 
+        allBooks = allBooks.map((b, i) => ({
+          ...b,
+          _id: b._id || b.id || b.bookId || `book-${i}`,
+          availableCopies: Number(b.availableCopies ?? b.available_copies ?? b.totalCopies ?? b.total_copies ?? 5),
+          totalCopies: Number(b.totalCopies ?? b.total_copies ?? 5)
+        }));
+
         setBooks(allBooks);
 
           // Extract unique categories

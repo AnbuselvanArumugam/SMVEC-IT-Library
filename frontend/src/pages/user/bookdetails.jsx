@@ -52,7 +52,13 @@ function BookDetails() {
       }
 
       if (bookData) {
-        setBook(bookData);
+        const raw = bookData.book || bookData;
+        const normalized = {
+          ...raw,
+          availableCopies: Number(raw.availableCopies ?? raw.available_copies ?? raw.totalCopies ?? raw.total_copies ?? 5),
+          totalCopies: Number(raw.totalCopies ?? raw.total_copies ?? 5)
+        };
+        setBook({ book: normalized, ...bookData });
         setError(null);
       } else {
         setError("Failed to load details for this book.");
